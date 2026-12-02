@@ -16,8 +16,10 @@ jobs:
           set -euo pipefail
           DOMAIN=spawnvault.respawnsociety.web.id
           BASE=/home/el/web/$DOMAIN
+          CMS_DIR="$BASE/.spawnvault-cms"
+          if [ -d "$BASE/private" ]; then CMS_DIR="$BASE/private/.spawnvault-cms"; fi
           echo "Storage access below is checked as the runner, not PHP-FPM."
-          for target in "$BASE/.spawnvault-cms" "$BASE/.spawnvault-cms/config.json" "$BASE/.spawnvault-cms/sessions"; do
+          for target in "$CMS_DIR" "$CMS_DIR/config.json" "$CMS_DIR/sessions"; do
             if [ -e "$target" ]; then
               stat -c '%A %U:%G %n' "$target"
               if [ -r "$target" ]; then echo "runner_readable=yes"; else echo "runner_readable=no"; fi

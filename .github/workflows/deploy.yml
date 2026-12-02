@@ -8,6 +8,32 @@ jobs:
   deploy:
     runs-on: self-hosted  
     steps:
+      - name: Prepare CMS storage inside the domain private directory
+        run: |
+          set -euo pipefail
+          BASE=/home/el/web/spawnvault.respawnsociety.web.id
+          LEGACY_DIR="$BASE/.spawnvault-cms"
+          CMS_DIR="$BASE/private/.spawnvault-cms"
+          mkdir -p "$BASE/private"
+          if [ -f "$LEGACY_DIR/config.json" ]; then
+            if [ -e "$CMS_DIR" ] || [ -L "$CMS_DIR" ]; then
+              if [ ! -f "$CMS_DIR/config.json" ]; then
+                echo "::error::Folder CMS privat sudah ada tetapi akun belum lengkap; migrasi dihentikan agar data tidak tertimpa."
+                exit 1
+              fi
+              echo "Penyimpanan CMS privat sudah aktif; data tetap dipertahankan."
+            else
+              CMS_STAGING=$(mktemp -d "$BASE/private/.spawnvault-cms-migrate.XXXXXX")
+              cp -a -- "$LEGACY_DIR/." "$CMS_STAGING/"
+              php -r 'foreach (["config.json", "content.json"] as $file) { $path = $argv[1] . "/" . $file; if ($file === "content.json" && !is_file($path)) continue; if (!is_array(json_decode(file_get_contents($path), true, 64, JSON_THROW_ON_ERROR))) throw new RuntimeException("Data migrasi CMS tidak valid."); }' "$CMS_STAGING"
+              mv -Tn -- "$CMS_STAGING" "$CMS_DIR"
+              if [ -d "$CMS_STAGING" ]; then
+                echo "::error::Tujuan migrasi CMS berubah; salinan privat dipertahankan untuk pemeriksaan."
+                exit 1
+              fi
+              echo "Akun dan konten CMS disalin ke folder privat; sumber lama tetap dipertahankan."
+            fi
+          fi
       - name: Pull latest code & sync to public_html
         env:
           HOME: /tmp
@@ -51,11 +77,12 @@ jobs:
           SPAWNVAULT_CMS_ACCOUNT_JSON: ${{ secrets.SPAWNVAULT_CMS_ACCOUNT_JSON }}
         run: |
           set -euo pipefail
-          CMS_CONFIG=/home/el/web/spawnvault.respawnsociety.web.id/.spawnvault-cms/config.json
+          CMS_DIR=/home/el/web/spawnvault.respawnsociety.web.id/private/.spawnvault-cms
+          CMS_CONFIG="$CMS_DIR/config.json"
           if [ -f "$CMS_CONFIG" ]; then
             echo "Akun CMS sudah aktif; konfigurasi tetap dipertahankan."
           elif [ -n "$SPAWNVAULT_CMS_ACCOUNT_JSON" ]; then
-            printf '%s' "$SPAWNVAULT_CMS_ACCOUNT_JSON" | php /home/el/web/spawnvault.respawnsociety.web.id/repo/scripts/setup-cms.php --account-stdin
+            printf '%s' "$SPAWNVAULT_CMS_ACCOUNT_JSON" | SPAWNVAULT_CMS_DIR="$CMS_DIR" php /home/el/web/spawnvault.respawnsociety.web.id/repo/scripts/setup-cms.php --account-stdin
           else
             echo "::warning::Aktifkan akun CMS melalui setup privat atau secret SPAWNVAULT_CMS_ACCOUNT_JSON."
           fi

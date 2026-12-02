@@ -19,6 +19,8 @@ Syarat: PHP 8+ dengan ekstensi mbstring dan session, PHP aktif untuk domain ini,
 
 Workflow mendukung aktivasi sekali melalui repository secret `SPAWNVAULT_CMS_ACCOUNT_JSON`. Isinya berupa objek akun privat dengan `username` dan `password_hash` bcrypt yang sudah dibuat secara lokal. Kirim melalui GitHub Secrets dengan enkripsi public key GitHub; jangan masukkan nilai secret ke source, argumen shell, atau log. Workflow meneruskannya melalui stdin ke `setup-cms.php --account-stdin`, yang memvalidasi username, format hash, dan rentang cost bcrypt sebelum menulis konfigurasi. Password lokal tetap dapat dipakai di VPS jika hash yang sama dipindahkan melalui jalur ini. Konfigurasi server yang sudah ada selalu dipertahankan; aktivasi otomatis tidak mereset password atau konten.
 
+Pada hosting yang menyediakan folder `private/` di sebelah `public_html`, CMS memakai `private/.spawnvault-cms` agar dapat dibaca PHP web yang dibatasi `open_basedir`. Workflow menyalin data dari lokasi lama `.spawnvault-cms` ketika lokasi baru belum ada, sambil mempertahankan sumber lama sebagai cadangan. Lokasi baru yang sudah ada tidak ditimpa. Tanpa folder `private/`, seperti checkout lokal, lokasi bawaan tetap `.spawnvault-cms` di sebelah folder website.
+
 Untuk aktivasi manual setelah kode tersedia di repository VPS, jalankan setup sebagai user yang menjalankan PHP untuk website, misalnya user `el`:
 
 ```bash
@@ -31,7 +33,7 @@ Setup menghasilkan password acak baru pada mesin tersebut. Jika ingin memakai pa
 Folder default untuk akun dan data adalah:
 
 ```text
-/home/el/web/spawnvault.respawnsociety.web.id/.spawnvault-cms/
+/home/el/web/spawnvault.respawnsociety.web.id/private/.spawnvault-cms/
   config.json     # username dan hash password
   content.json    # konten hasil edit, muncul setelah penyimpanan pertama
   sessions/       # sesi server
@@ -39,7 +41,7 @@ Folder default untuk akun dan data adalah:
   write.lock      # kunci penyimpanan
 ```
 
-Folder ini merupakan saudara `public_html` dan `repo`, sehingga tidak ikut `rsync --delete`. User PHP harus memiliki akses baca/tulis ke folder privat; gunakan permission 700 untuk folder dan 600 untuk file privat. `SPAWNVAULT_CMS_DIR` dapat mengubah lokasi, tetapi harus tetap di luar document root. Pastikan folder privat tidak dipublikasikan lewat alias web server.
+Folder ini berada di luar `public_html` dan `repo`, sehingga tidak ikut `rsync --delete`. User PHP harus memiliki akses baca/tulis ke folder privat; gunakan permission 700 untuk folder dan 600 untuk file privat. `SPAWNVAULT_CMS_DIR` dapat mengubah lokasi, tetapi harus tetap di luar document root dan diizinkan oleh `open_basedir` PHP web. Pastikan folder privat tidak dipublikasikan lewat alias web server.
 
 Buka `https://spawnvault.respawnsociety.web.id/admin/`. CMS menolak HTTP selain server development lokal. Bila memakai reverse proxy, atur web server agar PHP menerima status HTTPS yang benar. CMS tidak mempercayai header forwarded dari pengunjung sebagai bukti HTTPS.
 

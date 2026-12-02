@@ -10,6 +10,42 @@ const { spawn, spawnSync, execFileSync } = require('node:child_process');
 const root = path.resolve(__dirname, '..');
 const tempRoot = path.resolve(root, '..', '.tmp');
 
+test('default storage keeps local accounts and uses domain private storage within open_basedir', () => {
+  fs.mkdirSync(tempRoot, { recursive: true });
+  const directory = fs.mkdtempSync(path.join(tempRoot, 'cms-test-'));
+  const webRoot = path.join(directory, 'public_html');
+  const legacyDirectory = path.join(directory, '.spawnvault-cms');
+  const privateRoot = path.join(directory, 'private');
+  const privateDirectory = path.join(privateRoot, '.spawnvault-cms');
+  const env = { ...process.env };
+  delete env.SPAWNVAULT_CMS_DIR;
+  try {
+    fs.mkdirSync(path.join(webRoot, 'admin'), { recursive: true });
+    fs.copyFileSync(path.join(root, 'admin', 'cms.php'), path.join(webRoot, 'admin', 'cms.php'));
+    fs.mkdirSync(legacyDirectory);
+    fs.writeFileSync(path.join(legacyDirectory, 'config.json'), JSON.stringify({ username: 'legacy_admin' }));
+    const locate = 'require $argv[1]; echo cmsDirectory();';
+    assert.equal(execFileSync('php', ['-r', locate, path.join(webRoot, 'admin', 'cms.php')], { env, encoding: 'utf8' }), fs.realpathSync(legacyDirectory));
+    fs.mkdirSync(privateDirectory, { recursive: true });
+    fs.writeFileSync(path.join(privateDirectory, 'config.json'), JSON.stringify({ username: 'private_admin' }));
+    const restricted = spawnSync('php', [
+      '-r', 'ini_set("open_basedir", $argv[2]); require $argv[1]; echo cmsJson(cmsDirectory() . "/config.json")["username"];',
+      path.join(webRoot, 'admin', 'cms.php'),
+      [webRoot, privateRoot].join(path.delimiter),
+    ], { env, encoding: 'utf8' });
+    assert.equal(restricted.status, 0, restricted.stderr);
+    assert.equal(restricted.stdout, 'private_admin');
+    assert.equal(restricted.stderr, '');
+    assert.equal(execFileSync('php', ['-r', locate, path.join(webRoot, 'admin', 'cms.php')], {
+      env: { ...env, SPAWNVAULT_CMS_DIR: legacyDirectory }, encoding: 'utf8',
+    }), fs.realpathSync(legacyDirectory));
+  } finally {
+    assert.equal(path.dirname(directory), tempRoot);
+    assert.ok(path.basename(directory).startsWith('cms-test-'));
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test('deployment setup imports a hash privately and never overwrites an existing account', () => {
   fs.mkdirSync(tempRoot, { recursive: true });
   const directory = fs.mkdtempSync(path.join(tempRoot, 'cms-test-'));

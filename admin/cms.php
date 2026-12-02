@@ -3,7 +3,8 @@ declare(strict_types=1);
 
 function cmsDirectory(): string
 {
-    $path = getenv('SPAWNVAULT_CMS_DIR') ?: dirname(__DIR__, 2) . '/.spawnvault-cms';
+    $base = dirname(__DIR__, 2);
+    $path = getenv('SPAWNVAULT_CMS_DIR') ?: $base . (is_dir($base . '/private') ? '/private' : '') . '/.spawnvault-cms';
     $resolved = realpath($path);
     $root = str_replace('\\', '/', (string) realpath(dirname(__DIR__))) . '/';
     if ($resolved !== false && str_starts_with(strtolower(str_replace('\\', '/', $resolved) . '/'), strtolower($root))) {
