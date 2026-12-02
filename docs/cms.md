@@ -1,6 +1,6 @@
 # CMS SpawnVault
 
-CMS dapat menambah, mengedit, memindahkan kategori, dan menghapus kartu platform. Konten awal berisi 32 kartu. CMS juga mengedit teks halaman utama dalam bahasa Indonesia dan Inggris serta tombol **Prove** pada bagian AI Trainer. Link awal Prove adalah `https://vt.tiktok.com/ZSpKY6vhf/` sesuai permintaan pemilik.
+CMS dapat menambah, mengedit, memindahkan kategori, dan menghapus kartu platform. Konten awal berisi 32 kartu. CMS juga mengedit teks halaman utama dalam bahasa Indonesia dan Inggris serta mengelola beberapa bukti pembayaran berupa foto atau link untuk kartu dan kategori. Bukti AI Trainer sebelumnya, `https://vt.tiktok.com/ZSpKY6vhf/`, tetap tersedia sebagai entri awal.
 
 ## Lokal
 
@@ -15,7 +15,7 @@ Simpan username/password yang ditampilkan setup di password manager. Password ti
 
 ## Aktivasi di VPS
 
-Syarat: PHP 8+ dengan ekstensi mbstring dan session, PHP aktif untuk domain ini, serta HTTPS. Workflow mengecek versi PHP CLI dan sintaks sebelum menyalin website. PHP-FPM/Apache pada domain harus menggunakan versi yang sesuai juga; pemeriksaan CLI tidak membuktikan pengaturan web server.
+Syarat: PHP 8+ dengan ekstensi mbstring, session, dan fileinfo, PHP aktif untuk domain ini, serta HTTPS. Workflow mengecek versi PHP CLI dan sintaks sebelum menyalin website. PHP-FPM/Apache pada domain harus menggunakan versi yang sesuai juga; pemeriksaan CLI tidak membuktikan pengaturan web server.
 
 Workflow mendukung aktivasi sekali melalui repository secret `SPAWNVAULT_CMS_ACCOUNT_JSON`. Isinya berupa objek akun privat dengan `username` dan `password_hash` bcrypt yang sudah dibuat secara lokal. Kirim melalui GitHub Secrets dengan enkripsi public key GitHub; jangan masukkan nilai secret ke source, argumen shell, atau log. Workflow meneruskannya melalui stdin ke `setup-cms.php --account-stdin`, yang memvalidasi username, format hash, dan rentang cost bcrypt sebelum menulis konfigurasi. Password lokal tetap dapat dipakai di VPS jika hash yang sama dipindahkan melalui jalur ini. Konfigurasi server yang sudah ada selalu dipertahankan; aktivasi otomatis tidak mereset password atau konten.
 
@@ -36,6 +36,7 @@ Folder default untuk akun dan data adalah:
 /home/el/web/spawnvault.respawnsociety.web.id/private/.spawnvault-cms/
   config.json     # username dan hash password
   content.json    # konten hasil edit, muncul setelah penyimpanan pertama
+  proof-images/   # foto bukti asli; dibaca melalui endpoint publik yang dibatasi
   sessions/       # sesi server
   login-*.json    # pembatasan percobaan login
   write.lock      # kunci penyimpanan
@@ -53,17 +54,22 @@ Buka `https://spawnvault.respawnsociety.web.id/admin/`. CMS menolak HTTP selain 
 - **Tambah kartu:** klik tombol ini pada daftar platform, pilih kategori, lalu isi nama dan deskripsi dua bahasa, pembayaran, serta link platform. Setelah tersimpan, kartu dapat dilihat dan diedit seperti kartu lain.
 - **Pindah kategori:** buka kartu yang sudah ada, ubah pilihan **Kategori**, lalu simpan. Kartu berpindah ke kategori tujuan dan tetap menyimpan deskripsi, referral, serta linknya.
 - **Hapus kartu:** klik **Hapus kartu ini** pada editor, lalu konfirmasi dengan tombol **Hapus kartu**. Membuka halaman konfirmasi saja tidak menghapus kartu. Penghapusan hanya berlaku untuk kartu yang dipilih.
-- **Bukti pembayaran:** edit link, label tombol, dan keterangan untuk bagian AI Trainer.
+- **Bukti pembayaran:** buka tab ini, pilih **Tambah bukti**, lalu isi judul, keterangan, dan pilih **Link** atau **Foto**. Link wajib memakai HTTPS. Foto mendukung JPG, PNG, dan WebP maksimal 2 MiB, 12 megapiksel, dan 12.000 piksel pada setiap sisi. Pilih minimal satu kartu atau kategori; keduanya boleh dipilih sekaligus. Satu kartu atau kategori dapat memiliki beberapa bukti. Gunakan **Edit** untuk mengganti isian atau foto, dan **Hapus** untuk membuka konfirmasi penghapusan.
 - **Teks halaman:** pilih teks halaman utama, lalu edit versi Indonesia dan Inggris. Format yang didukung adalah `<strong>`, `<em>`, `<b>`, dan `<br>` tanpa atribut.
 - **Ganti password:** masukkan password sekarang dan password baru minimal 16 karakter. Semua sesi lama menjadi tidak berlaku.
 
-Klik **Simpan perubahan**, kemudian muat ulang halaman publik. Jika dua tab menyimpan versi berbeda, penyimpanan kedua ditolak agar perubahan pertama tidak tertimpa. Salin isian yang belum tersimpan sebelum memuat ulang editor.
+Klik **Simpan bukti** untuk bukti pembayaran atau **Simpan perubahan** untuk konten lainnya, kemudian muat ulang halaman publik. Jika dua tab menyimpan versi berbeda, penyimpanan kedua ditolak agar perubahan pertama tidak tertimpa. Salin isian yang belum tersimpan sebelum memuat ulang editor.
+
+Untuk mengelola bukti dari sebuah kartu, buka kartu lalu pilih **Kelola bukti pembayaran kartu ini**. Tombol **Prove** di sudut kartu pada website membuka bukti yang ditautkan langsung ke kartu itu dan bukti dari kategorinya. Bukti kategori berlaku juga untuk kartu lain dalam kategori tersebut. Menghapus kartu ikut menghapus bukti yang hanya terkait kartu itu; bukti yang juga terkait kategori tetap tersedia untuk kategorinya.
+
+Foto bukti yang disimpan akan ditampilkan kepada pengunjung website.
 
 Kartu baru, perpindahan kategori, dan penghapusan diterapkan pada halaman publik setelah dimuat ulang. Kategori kosong disembunyikan dan jumlah hasil filter diperbarui. Pilihan kategori mengikuti sembilan kategori yang sudah ada; penambahan kategori dan pengubahan struktur halaman dilakukan melalui source code. Halaman About/FAQ tidak termasuk editor ini. Nama dan deskripsi yang dikelola CMS dimuat setelah HTML; metadata SEO dan JSON-LD bawaan tetap dikelola dalam source.
 
 ## Penyimpanan dan keamanan
 
 - `/api/content.php` hanya membaca konten publik. Data akun, hash password, dan sesi tidak masuk respons ini.
+- Foto asli disimpan di `proof-images/` dalam folder CMS privat. `/api/proof-image.php?file=...` melayani GET/HEAD hanya untuk nama file valid yang masih dirujuk bukti aktif. Nama unggahan tidak dipakai sebagai nama penyimpanan; jenis foto diperiksa dari isi file. Foto yang diganti atau dihapus dibersihkan setelah konten berhasil disimpan, kecuali masih dipakai bukti lain.
 - Semua aksi penyimpanan memerlukan sesi login di server dan token CSRF. Cookie sesi memakai HttpOnly, SameSite Strict, dan Secure pada HTTPS. Sesi berakhir setelah satu jam tanpa aktivitas.
 - Password diverifikasi dengan `password_verify`; setup dan penggantian password memakai `password_hash(PASSWORD_DEFAULT)`. Lima kegagalan login dari satu alamat IP membatasi percobaan selama 15 menit, termasuk ketika cookie browser dihapus.
 - URL yang disimpan harus `https://`. Nama, kode, dan label ditampilkan sebagai teks; deskripsi dibatasi pada format yang didukung.
@@ -71,7 +77,7 @@ Kartu baru, perpindahan kategori, dan penghapusan diterapkan pada halaman publik
 - `data/content.default.json` berisi konten publik bawaan. Browser memakai data bawaan dan HTML jika PHP tidak tersedia, sehingga direktori masih dapat dibuka sebagai situs statis. Penyimpanan CMS tetap memerlukan PHP.
 - Kartu baru disimpan dengan ID unik dan deskripsi masing-masing. Penghapusan menyimpan penanda `deletedCards`, sehingga kartu bawaan yang sudah dihapus tidak muncul kembali ketika data digabung dengan default source pada deployment berikutnya. Jangan menghapus penanda ini saat merawat backup.
 
-Backup `config.json` dan `content.json` dari folder privat ke tempat privat. Jangan memasukkan keduanya ke Git atau folder publik. Konten tersimpan diprioritaskan terhadap default source ketika deployment berikutnya menambahkan field.
+Backup `config.json`, `content.json`, dan folder `proof-images/` bersama-sama dari folder privat ke tempat privat. Jangan memasukkannya ke Git atau folder publik. Konten tersimpan diprioritaskan terhadap default source ketika deployment berikutnya menambahkan field. Daftar bukti yang sengaja dikosongkan tetap kosong setelah penyimpanan atau deployment berikutnya.
 
 ## Reset password
 
@@ -90,7 +96,8 @@ node --test tests/cms.test.cjs
 php -l admin/cms.php
 php -l admin/index.php
 php -l api/content.php
+php -l api/proof-image.php
 node --check content.js
 ```
 
-Test memakai server PHP dan folder privat sementara terisolasi. Cakupannya meliputi login, cookie, CSRF, akses anonim, penyimpanan publik, validasi URL/HTML/kategori, konflik edit, referral, tambah/pindah/hapus kartu, penanda penghapusan setelah default dimuat ulang, kondisi semua kartu dihapus, rotasi password, logout, serta pembatasan login lintas sesi. Test DOM tiruan menjalankan `content.js` untuk memeriksa penambahan, pemindahan, penghapusan, dan pergantian bahasa tanpa kartu ganda. Test tersebut tidak menggantikan pemeriksaan visual browser. Hasil lokal tidak membuktikan bahwa PHP/HTTPS dan permission pada VPS sudah dikonfigurasi.
+Test memakai server PHP dan folder privat sementara terisolasi. Cakupannya meliputi login, cookie, CSRF, akses anonim, penyimpanan publik, validasi URL/HTML/kategori, konflik edit, referral, tambah/pindah/hapus kartu, penanda penghapusan setelah default dimuat ulang, kondisi semua kartu dihapus, rotasi password, logout, serta pembatasan login lintas sesi. Bukti pembayaran diuji dengan unggahan multipart nyata, validasi format/ukuran/dimensi, target kartu dan kategori, penolakan unggahan tanpa izin atau revisi terbaru, endpoint foto, pembersihan foto bersama, dan penghapusan bukti lama tanpa muncul kembali. Test DOM tiruan menjalankan `content.js` untuk memeriksa penambahan, pemindahan, penghapusan, dan pergantian bahasa tanpa kartu ganda. Test tersebut tidak menggantikan pemeriksaan visual browser. Hasil lokal tidak membuktikan bahwa PHP/HTTPS dan permission pada VPS sudah dikonfigurasi.

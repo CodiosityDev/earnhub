@@ -54,7 +54,7 @@ legend { font-weight: 700; padding: 0 1rem 0 0; }
 .button:hover { background: #123670; }
 .button { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 .add-card { margin-bottom: 1rem; }
-.delete-card a { color: #912b24; }
+.delete-card, .delete-card a, .delete-proof { color: #912b24; }
 .button.danger { background: #912b24; border-color: #912b24; }
 .button.danger:hover { background: #6f211b; }
 .button.secondary { background: #fff; color: var(--navy); }
@@ -65,6 +65,20 @@ legend { font-weight: 700; padding: 0 1rem 0 0; }
 .notice.error { background: #fff0ee; color: #912b24; }
 .chooser { border-bottom: 1px solid var(--border); padding-bottom: 1.5rem; margin-bottom: 1rem; }
 .chooser button { margin-top: .75rem; }
+.proof-toolbar, .proof-actions, .card-editor-links { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; align-items: center; }
+.proof-toolbar { margin-bottom: 1.5rem; }
+.proof-list { list-style: none; margin: 0; padding: 0; }
+.proof-row { display: flex; align-items: flex-start; gap: 1rem; padding: 1.25rem 0; border-top: 1px solid var(--border); }
+.proof-thumbnail { display: block; flex: 0 0 96px; width: 96px; height: 72px; object-fit: contain; background: #f4f8ff; }
+.proof-summary { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.proof-title { font-weight: 650; }
+.proof-summary p { margin: .25rem 0 .35rem; color: var(--muted); font-size: .875rem; }
+.proof-actions a { display: inline-flex; min-height: 44px; align-items: center; }
+.proof-preview { margin: 1.25rem 0 0; }
+.proof-preview img { display: block; max-width: 100%; max-height: 320px; object-fit: contain; }
+.proof-preview figcaption, .proof-empty { color: var(--muted); font-size: .875rem; }
+.proof-preview figcaption { margin-top: .5rem; }
+.card-editor-links { margin-top: 1.5rem; }
 .login { max-width: 440px; margin: clamp(2rem, 9vh, 6rem) auto; background: #fff; padding: 2rem; border-radius: 10px; }
 .login > p { color: var(--muted); }
 .login .button { width: 100%; margin-top: 1.5rem; }
@@ -79,6 +93,9 @@ legend { font-weight: 700; padding: 0 1rem 0 0; }
   .login { margin: 2rem 1rem; }
   .tabs { gap: .25rem; }
   .tabs a { font-size: .875rem; }
+  .proof-row { flex-wrap: wrap; }
+  .proof-summary { flex-basis: calc(100% - 112px); }
+  .proof-actions { flex-basis: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { .button { transition: none; } }
 

@@ -853,6 +853,38 @@
     .card.ai-card   { border-left: 3px solid var(--navy); background: var(--surface); }
     .card.ai-card:hover { border-color: var(--navy); }
 
+    .card.has-payment-proof { position: relative; padding-top: 3.25rem; }
+    .card-prove {
+      position: absolute; top: .3rem; right: 1.25rem;
+      min-width: 44px; min-height: 44px; padding: .5rem 0;
+      border: 0; background: transparent; color: var(--navy);
+      font: inherit; font-size: .78rem; font-weight: 700; cursor: pointer;
+    }
+    .card-prove:hover { color: var(--text); }
+    .card-prove:focus-visible, .proof-dialog :focus-visible { outline: 2px solid var(--navy); outline-offset: 3px; }
+    .proof-dialog {
+      width: min(760px, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); margin: auto;
+      padding: clamp(1rem, 3vw, 2rem); border: 0; border-radius: var(--radius);
+      background: var(--surface); color: var(--text); overflow-y: auto; overscroll-behavior: contain;
+    }
+    .proof-dialog::backdrop { background: rgba(8,20,34,.7); }
+    .proof-dialog-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+    .proof-dialog-header h2 { font-size: clamp(1.15rem, 3vw, 1.5rem); line-height: 1.35; overflow-wrap: anywhere; }
+    .proof-close {
+      flex-shrink: 0; min-height: 44px; padding: .5rem .75rem; margin-top: -.5rem;
+      border: 0; border-radius: 6px; background: var(--surface2); color: var(--text);
+      font: inherit; font-size: .85rem; cursor: pointer;
+    }
+    .proof-close:hover { background: var(--navy-dim); }
+    .proof-entry { padding-top: 1.5rem; }
+    .proof-entry + .proof-entry { margin-top: 1.5rem; border-top: 1px solid var(--border); }
+    .proof-entry h3 { font-size: 1rem; line-height: 1.4; overflow-wrap: anywhere; }
+    .proof-entry p { margin-top: .5rem; color: var(--text2); font-size: .9rem; overflow-wrap: anywhere; }
+    .proof-source-link { display: inline-flex; align-items: center; min-height: 44px; margin-top: .5rem; color: var(--navy); font-weight: 600; font-size: .9rem; }
+    .proof-image-link { display: block; margin-top: 1rem; }
+    .proof-image-link img { display: block; width: auto; max-width: 100%; max-height: 65dvh; margin-inline: auto; object-fit: contain; }
+    .proof-image-link[hidden], .proof-image-error[hidden] { display: none; }
+
     .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; }
     .card-name { font-weight: 700; font-size: .96rem; color: var(--text); letter-spacing: -.01em; }
     .card-badge-label {
@@ -920,8 +952,6 @@
       .cards { grid-template-columns: 1fr; }
       .hero-stats { gap: 1.5rem; }
     }
-    .ai-proof { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem 1rem; margin: 0 0 1.5rem; }
-    .ai-proof span { font-size: 1rem; color: var(--text2); }
     .card-body { display: flex; flex-direction: column; gap: .75rem; flex: 1; min-width: 0; }
   </style>
 </head>
@@ -1086,10 +1116,6 @@
     <div class="ai-intro">
       <span class="bulb">💡</span>
       <div data-i18n="ai-intro"><strong>Why AI Training?</strong> Companies pay real money to have humans review AI outputs, label data, and generate training examples. No specific degree needed — just attention to detail and good language skills. Flexible hours, fully remote.</div>
-    </div>
-    <div class="ai-proof">
-      <a href="https://vt.tiktok.com/ZSpKY6vhf/" class="btn btn-outline" data-cms-proof target="_blank" rel="noopener noreferrer">Prove</a>
-      <span data-cms-proof-note>Lihat bukti pembayaran AI Trainer di TikTok.</span>
     </div>
     <div class="cards">
 
@@ -1967,6 +1993,6 @@
   }
   updateFilterUI('all');
 </script>
-<script src="content.js"></script>
+<script src="content.js?v=payment-proofs-1"></script>
 </body>
 </html>

@@ -93,25 +93,32 @@ test('CMS login, publishing, validation, conflicts, and password rotation', asyn
   server.stderr.on('data', data => { logs += data; });
   const base = `http://127.0.0.1:${port}`;
   let cookie = '';
-  async function request(url, fields, sendCookie = true) {
+  async function request(url, fields, sendCookie = true, upload = null, method = null) {
     const headers = { Connection: 'close' };
     if (sendCookie && cookie) headers.Cookie = cookie;
     let body = '';
     if (fields) {
-      const params = new URLSearchParams();
-      for (const [key, value] of Object.entries(fields)) {
-        if (Array.isArray(value)) value.forEach(item => params.append(key + '[]', item));
-        else params.append(key, value);
+      if (upload) {
+        const boundary = 'cms-test-proof-boundary';
+        const parts = Object.entries(fields).map(([key, value]) => Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="${key}"\r\n\r\n${value}\r\n`));
+        parts.push(Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="proof_image"; filename="${upload.filename}"\r\nContent-Type: ${upload.type}\r\n\r\n`), upload.data, Buffer.from(`\r\n--${boundary}--\r\n`));
+        body = Buffer.concat(parts);
+        headers['Content-Type'] = 'multipart/form-data; boundary=' + boundary;
+      } else {
+        const params = new URLSearchParams();
+        for (const [key, value] of Object.entries(fields)) {
+          if (Array.isArray(value)) value.forEach(item => params.append(key + '[]', item));
+          else params.append(key, value);
+        }
+        body = params.toString();
+        headers['Content-Type'] = 'application/x-www-form-urlencoded';
       }
-      body = params.toString();
-      headers['Content-Type'] = 'application/x-www-form-urlencoded';
       headers['Content-Length'] = Buffer.byteLength(body);
     }
     return new Promise((resolve, reject) => {
-      const req = http.request(base + url, { method: fields ? 'POST' : 'GET', headers, agent: false }, response => {
-        let text = '';
-        response.setEncoding('utf8');
-        response.on('data', chunk => { text += chunk; });
+      const req = http.request(base + url, { method: method || (fields ? 'POST' : 'GET'), headers, agent: false }, response => {
+        const chunks = [];
+        response.on('data', chunk => { chunks.push(chunk); });
         response.on('end', () => {
           const setCookie = response.headers['set-cookie'] || [];
           if (sendCookie && setCookie.length) cookie = setCookie[0].split(';')[0];
@@ -119,7 +126,8 @@ test('CMS login, publishing, validation, conflicts, and password rotation', asyn
           for (const [name, values] of Object.entries(response.headers)) {
             for (const value of Array.isArray(values) ? values : [values]) responseHeaders.append(name, value);
           }
-          resolve({ status: response.statusCode, headers: responseHeaders, text });
+          const data = Buffer.concat(chunks);
+          resolve({ status: response.statusCode, headers: responseHeaders, text: data.toString('utf8'), data });
         });
         response.on('error', reject);
       });
@@ -134,7 +142,11 @@ test('CMS login, publishing, validation, conflicts, and password rotation', asyn
     const directory = path.join(root, '.tmp', 'cms-design');
     fs.mkdirSync(directory, { recursive: true });
     const css = fs.readFileSync(path.join(root, 'admin', 'cms.css'), 'utf8');
-    fs.writeFileSync(path.join(directory, name + '.html'), html.replace('<link rel="stylesheet" href="cms.css">', '<style>' + css + '</style>'));
+    const rendered = html.replace(/<link rel="stylesheet" href="cms\.css(?:\?[^"]*)?">/, '<style>' + css + '</style>').replace(/src="\/api\/proof-image\.php\?file=([a-f0-9]{32}\.(jpg|png|webp))"/g, (_, file, extension) => {
+      const data = fs.readFileSync(path.join(privateDirectory, 'proof-images', file)).toString('base64');
+      return 'src="data:image/' + (extension === 'jpg' ? 'jpeg' : extension) + ';base64,' + data + '"';
+    });
+    fs.writeFileSync(path.join(directory, name + '.html'), rendered);
   }
   try {
     for (let attempt = 0; attempt < 50; attempt++) {
@@ -142,6 +154,17 @@ test('CMS login, publishing, validation, conflicts, and password rotation', asyn
       catch (_) { if (attempt === 49) throw new Error(logs); await new Promise(resolve => setTimeout(resolve, 100)); }
     }
     let token;
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aRKwAAAAASUVORK5CYII=', 'base64');
+    const imageUpload = { filename: '../../receipt.php', type: 'image/jpeg', data: png };
+    const proofFiles = () => fs.existsSync(path.join(privateDirectory, 'proof-images')) ? fs.readdirSync(path.join(privateDirectory, 'proof-images')).sort() : [];
+    async function savePaymentProof(fields, upload = null) {
+      const page = await request('/admin/?key=platform-1');
+      return request('/admin/', {
+        action: 'save-payment-proof', type: 'link', title_id: 'Bukti uji', title_en: '',
+        note_id: 'Bukti pembayaran uji', note_en: '', card: '', section: 'games', url: 'https://example.com/proof',
+        csrf: token, revision: revision(page.text), ...fields,
+      }, true, upload);
+    }
     await t.test('public content exposes no account data and writes require authentication', async () => {
       const publicContent = await request('/api/content.php', null, false);
       assert.equal(publicContent.status, 200);
@@ -165,12 +188,12 @@ test('CMS login, publishing, validation, conflicts, and password rotation', asyn
       const oldCookie = cookie;
       assert.equal((await request('/admin/', { action: 'login', csrf: token, username: 'test_admin', password })).status, 303);
       assert.notEqual(cookie, oldCookie);
-      const page = await request('/admin/?view=proof');
+      const page = await request('/admin/?view=proof&proof_key=legacy-ai-trainer');
       capture('proof', page.text);
       capture('platform', (await request('/admin/?key=platform-1')).text);
       token = csrf(page.text);
       assert.notEqual(token, csrf((await request('/admin/', null, false)).text));
-      const saved = await request('/admin/?view=proof', {
+      const saved = await request('/admin/?view=proof&proof_key=legacy-ai-trainer', {
         action: 'save-proof', csrf: token, revision: revision(page.text),
         url: 'https://www.tiktok.com/@test/video/123', label_id: 'Prove baru', label_en: 'Proof',
         note_id: 'Bukti pembayaran terbaru', note_en: 'Latest payment proof',
@@ -183,9 +206,9 @@ test('CMS login, publishing, validation, conflicts, and password rotation', asyn
       assert.equal((await request('/admin/', { action: 'save-proof', csrf: token, revision: revision(page.text) })).status, 409);
     });
     await t.test('unsafe links and executable markup are rejected without changing saved data', async () => {
-      let page = await request('/admin/?view=proof');
+      let page = await request('/admin/?view=proof&proof_key=legacy-ai-trainer');
       const before = fs.readFileSync(path.join(privateDirectory, 'content.json'), 'utf8');
-      const response = await request('/admin/?view=proof', { action: 'save-proof', csrf: token, revision: revision(page.text), url: 'javascript:alert(1)' });
+      const response = await request('/admin/?view=proof&proof_key=legacy-ai-trainer', { action: 'save-proof', csrf: token, revision: revision(page.text), url: 'javascript:alert(1)' });
       assert.equal(response.status, 422);
       page = await request('/admin/?view=texts&key=hero-h1');
       assert.equal((await request('/admin/?view=texts&key=hero-h1', { action: 'save-text', csrf: token, revision: revision(page.text), key: 'hero-h1', text_id: '<img src=x onerror=alert(1)>', text_en: 'Hello' })).status, 422);
@@ -193,6 +216,116 @@ test('CMS login, publishing, validation, conflicts, and password rotation', asyn
       const saved = await request('/admin/?view=texts&key=hero-h1', { action: 'save-text', csrf: token, revision: revision(page.text), key: 'hero-h1', text_id: 'Judul <strong>baru</strong>', text_en: 'New <em>title</em>' });
       assert.equal(saved.status, 303);
       assert.equal(JSON.parse((await request('/api/content.php', null, false)).text).translations.id['hero-h1'], 'Judul <strong>baru</strong>');
+    });
+    await t.test('payment proof targets validate and legacy deletion survives later saves', async () => {
+      const contentPath = path.join(privateDirectory, 'content.json');
+      const oldContent = JSON.parse(fs.readFileSync(contentPath, 'utf8'));
+      delete oldContent.paymentProofs;
+      fs.writeFileSync(contentPath, JSON.stringify(oldContent));
+      let content = JSON.parse((await request('/api/content.php', null, false)).text);
+      assert.equal(content.paymentProofs['legacy-ai-trainer'].section, 'ai-trainer');
+      assert.equal(content.paymentProofs['legacy-ai-trainer'].url, content.proof.url);
+      assert.deepEqual(content.paymentProofs['legacy-ai-trainer'].title, content.proof.label);
+      let page = await request('/admin/?key=platform-1');
+      const removeLegacy = { action: 'delete-payment-proof', key: 'legacy-ai-trainer', csrf: token, revision: revision(page.text) };
+      const before = fs.readFileSync(contentPath, 'utf8');
+      assert.equal((await request('/admin/', removeLegacy)).status, 422);
+      assert.equal(fs.readFileSync(contentPath, 'utf8'), before);
+      assert.equal((await request('/admin/', { ...removeLegacy, confirm: 'yes' })).status, 303);
+      assert.equal(Object.keys(JSON.parse((await request('/api/content.php', null, false)).text).paymentProofs).length, 0);
+      page = await request('/admin/?view=texts&key=hero-h1');
+      assert.equal((await request('/admin/', { action: 'save-text', key: 'hero-h1', csrf: token, revision: revision(page.text), text_id: 'Judul tersimpan', text_en: 'Saved title' })).status, 303);
+      assert.equal(Object.keys(JSON.parse((await request('/api/content.php', null, false)).text).paymentProofs).length, 0);
+      const invalidBefore = fs.readFileSync(contentPath, 'utf8');
+      for (const fields of [
+        { card: '', section: '' },
+        { card: 'unknown-card', section: '' },
+        { card: 'platform-1', section: 'unknown-category' },
+        { url: 'javascript:alert(1)' },
+      ]) {
+        assert.equal((await savePaymentProof({ key: 'proof-aaaaaaaaaaaaaaaa', ...fields })).status, 422);
+        assert.equal(fs.readFileSync(contentPath, 'utf8'), invalidBefore);
+      }
+      assert.equal((await savePaymentProof({ key: 'proof-aaaaaaaaaaaaaaaa', card: 'platform-1', section: 'games' })).status, 303);
+      assert.equal((await savePaymentProof({ key: 'proof-bbbbbbbbbbbbbbbb', card: '', section: 'ai-trainer' })).status, 303);
+      content = JSON.parse((await request('/api/content.php', null, false)).text);
+      assert.equal(Object.keys(content.paymentProofs).length, 2);
+      assert.equal(content.paymentProofs['proof-aaaaaaaaaaaaaaaa'].card, 'platform-1');
+      assert.equal(content.paymentProofs['proof-aaaaaaaaaaaaaaaa'].section, 'games');
+      assert.equal(content.paymentProofs['proof-aaaaaaaaaaaaaaaa'].title.en, 'Bukti uji');
+      assert.equal(content.paymentProofs['legacy-ai-trainer'], undefined);
+      capture('proof-list', (await request('/admin/?view=proof')).text);
+      capture('proof-new', (await request('/admin/?view=proof&proof_key=new')).text);
+    });
+    await t.test('proof photos require authorization and valid files, serve safely, and clean up referenced files', async () => {
+      const key = 'proof-cccccccccccccccc';
+      const fields = { key, type: 'image', url: '', card: 'platform-1', section: '' };
+      const contentPath = path.join(privateDirectory, 'content.json');
+      const before = fs.readFileSync(contentPath, 'utf8');
+      const beforeFiles = proofFiles();
+      const tooWide = Buffer.from(png); tooWide.writeUInt32BE(12001, 16);
+      const tooManyPixels = Buffer.from(png); tooManyPixels.writeUInt32BE(4000, 16); tooManyPixels.writeUInt32BE(4000, 20);
+      for (const upload of [
+        { filename: 'bad.svg', type: 'image/png', data: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>') },
+        { ...imageUpload, data: Buffer.concat([png, Buffer.alloc(2 * 1024 * 1024)]) },
+        { ...imageUpload, data: tooWide },
+        { ...imageUpload, data: tooManyPixels },
+      ]) {
+        assert.equal((await savePaymentProof(fields, upload)).status, 422);
+        assert.deepEqual(proofFiles(), beforeFiles);
+        assert.equal(fs.readFileSync(contentPath, 'utf8'), before);
+      }
+      for (const [extra, expected] of [
+        [{ card: '', section: '' }, 422],
+        [{ csrf: 'forged' }, 403],
+        [{ revision: '0'.repeat(64) }, 409],
+      ]) {
+        assert.equal((await savePaymentProof({ ...fields, ...extra }, imageUpload)).status, expected);
+        assert.deepEqual(proofFiles(), beforeFiles);
+        assert.equal(fs.readFileSync(contentPath, 'utf8'), before);
+      }
+      const authenticatedCookie = cookie;
+      cookie = '';
+      const anonymous = await request('/admin/');
+      assert.equal((await request('/admin/', { action: 'save-payment-proof', ...fields, csrf: csrf(anonymous.text), revision: '0'.repeat(64) }, true, imageUpload)).status, 401);
+      cookie = authenticatedCookie;
+      assert.deepEqual(proofFiles(), beforeFiles);
+      assert.equal(fs.readFileSync(contentPath, 'utf8'), before);
+      const uploaded = await savePaymentProof(fields, imageUpload);
+      assert.equal(uploaded.status, 303, uploaded.text);
+      let content = JSON.parse((await request('/api/content.php', null, false)).text);
+      const photo = content.paymentProofs[key];
+      assert.match(photo.file, /^[a-f0-9]{32}\.png$/);
+      assert.equal(photo.url, '/api/proof-image.php?file=' + photo.file);
+      capture('proof-image', (await request('/admin/?view=proof&proof_key=' + key)).text);
+      let image = await request(photo.url, null, false);
+      assert.equal(image.status, 200);
+      assert.match(image.headers.get('content-type'), /^image\/png/);
+      assert.equal(image.headers.get('x-content-type-options'), 'nosniff');
+      assert.deepEqual(image.data, png);
+      const head = await request(photo.url, null, false, null, 'HEAD');
+      assert.equal(head.status, 200);
+      assert.equal(head.data.length, 0);
+      assert.equal((await request('/api/proof-image.php?file=..%2Fconfig.json', null, false)).status, 404);
+      assert.equal((await request('/api/proof-image.php?file=' + 'f'.repeat(32) + '.png', null, false)).status, 404);
+      assert.equal((await request(photo.url, {}, false)).status, 405);
+      const sharedKey = 'proof-dddddddddddddddd';
+      const saved = JSON.parse(fs.readFileSync(contentPath, 'utf8'));
+      saved.paymentProofs[sharedKey] = { ...photo, title: { id: 'Foto bersama', en: 'Shared photo' } };
+      fs.writeFileSync(contentPath, JSON.stringify(saved));
+      assert.equal((await savePaymentProof(fields, imageUpload)).status, 303);
+      content = JSON.parse((await request('/api/content.php', null, false)).text);
+      const replacement = content.paymentProofs[key];
+      assert.notEqual(replacement.file, photo.file);
+      assert.equal((await request(photo.url, null, false)).status, 200);
+      for (const [proofKey, url, filename] of [[sharedKey, photo.url, photo.file], [key, replacement.url, replacement.file]]) {
+        const page = await request('/admin/?key=platform-1');
+        capture('proof-delete', (await request('/admin/?view=delete-proof&proof_key=' + proofKey)).text);
+        assert.equal((await request('/admin/', { action: 'delete-payment-proof', key: proofKey, confirm: 'yes', csrf: token, revision: revision(page.text) })).status, 303);
+        assert.equal((await request(url, null, false)).status, 404);
+        assert.ok(!fs.existsSync(path.join(privateDirectory, 'proof-images', filename)));
+      }
+      assert.deepEqual(proofFiles(), beforeFiles);
     });
     await t.test('platform names, descriptions, referral codes, and filters persist together', async () => {
       const page = await request('/admin/?key=platform-1');
@@ -271,6 +404,11 @@ test('CMS login, publishing, validation, conflicts, and password rotation', asyn
       assert.equal(Object.keys(content.cards).length, 33);
       assert.equal(content.cards[id].section, 'games');
       assert.equal(content.translations.id[content.cards[id].description], 'Deskripsi baru');
+      const cardProofKey = 'proof-eeeeeeeeeeeeeeee';
+      const categoryProofKey = 'proof-ffffffffffffffff';
+      assert.equal((await savePaymentProof({ key: cardProofKey, type: 'image', card: id, section: '', url: '' }, imageUpload)).status, 303);
+      assert.equal((await savePaymentProof({ key: categoryProofKey, card: id, section: 'games' })).status, 303);
+      const cardPhoto = JSON.parse((await request('/api/content.php', null, false)).text).paymentProofs[cardProofKey];
       const edit = await request('/admin/?key=' + id);
       assert.match(edit.text, /value="games" selected/);
       assert.equal((await request('/admin/?view=new', { ...fields, revision: revision(edit.text) })).status, 422);
@@ -290,6 +428,11 @@ test('CMS login, publishing, validation, conflicts, and password rotation', asyn
       content = JSON.parse((await request('/api/content.php', null, false)).text);
       assert.equal(content.cards[id], undefined);
       assert.equal(content.deletedCards[id], true);
+      assert.equal(content.paymentProofs[cardProofKey], undefined);
+      assert.ok(!content.paymentProofs[categoryProofKey].card);
+      assert.equal(content.paymentProofs[categoryProofKey].section, 'games');
+      assert.equal((await request(cardPhoto.url, null, false)).status, 404);
+      assert.ok(!fs.existsSync(path.join(privateDirectory, 'proof-images', cardPhoto.file)));
       const existing = await request('/admin/?view=delete&key=platform-2');
       assert.equal((await request('/admin/?view=delete&key=platform-2', { action: 'delete-card', key: 'platform-2', confirm: 'yes', csrf: token, revision: revision(existing.text) })).status, 303);
       for (let read = 0; read < 2; read++) {

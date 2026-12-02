@@ -7,19 +7,19 @@ header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: DENY');
 header('Referrer-Policy: same-origin');
 header('X-Robots-Tag: noindex, nofollow');
-header("Content-Security-Policy: default-src 'none'; style-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+header("Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
 
 function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
-function field(string $name, string $label, string $value, string $type = 'text', bool $required = true): void
+function field(string $name, string $label, string $value, string $type = 'text', bool $required = true, int $maximum = 0): void
 {
     $submitted = $_POST[$name] ?? $value;
     $value = is_string($submitted) ? $submitted : $value;
     echo '<label for="' . e($name) . '">' . e($label) . '</label>';
     if ($type === 'textarea') {
-        echo '<textarea id="' . e($name) . '" name="' . e($name) . '" rows="5" maxlength="5000" required>' . e($value) . '</textarea>';
+        echo '<textarea id="' . e($name) . '" name="' . e($name) . '" rows="5" maxlength="' . ($maximum ?: 5000) . '"' . ($required ? ' required' : '') . '>' . e($value) . '</textarea>';
     } else {
         $autocomplete = $type === 'password' ? ($name === 'current_password' || $name === 'password' ? 'current-password' : 'new-password') : ($name === 'username' ? 'username' : 'off');
-        echo '<input id="' . e($name) . '" name="' . e($name) . '" type="' . e($type) . '" value="' . ($type === 'password' ? '' : e($value)) . '" autocomplete="' . $autocomplete . '" maxlength="' . ($type === 'url' ? '2048' : '200') . '"' . ($required ? ' required' : '') . '>';
+        echo '<input id="' . e($name) . '" name="' . e($name) . '" type="' . e($type) . '" value="' . ($type === 'password' ? '' : e($value)) . '" autocomplete="' . $autocomplete . '" maxlength="' . ($maximum ?: ($type === 'url' ? 2048 : 200)) . '"' . ($required ? ' required' : '') . '>';
     }
 }
 
@@ -89,15 +89,26 @@ try {
                 http_response_code(409);
                 throw new InvalidArgumentException('Konten sudah diubah dari tab lain. Salin perubahanmu, muat ulang, lalu simpan kembali.');
             }
-            cmsWrite(cmsDirectory() . '/content.json', cmsUpdate($content, $_POST));
+            $updated = cmsUpdate($content, $_POST, $_FILES);
+            try {
+                cmsWrite(cmsDirectory() . '/content.json', $updated);
+            } catch (Throwable $exception) {
+                cmsCleanupProofImages($updated, $content);
+                throw $exception;
+            }
+            cmsCleanupProofImages($content, $updated);
         });
         $_SESSION['flash'] = match ($action) {
             'create-card' => 'Kartu baru berhasil ditambahkan.',
             'delete-card' => 'Kartu berhasil dihapus.',
+            'save-payment-proof' => 'Bukti pembayaran berhasil disimpan.',
+            'delete-payment-proof' => 'Bukti pembayaran berhasil dihapus.',
             default => 'Perubahan tersimpan. Muat ulang website untuk melihat hasilnya.',
         };
         $destination = match ($action) {
             'save-proof' => '?view=proof',
+            'save-payment-proof' => '?view=proof&proof_key=' . rawurlencode(cmsField($_POST, 'key')),
+            'delete-payment-proof' => '?view=proof',
             'save-text' => '?view=texts&key=' . rawurlencode(cmsField($_POST, 'key')),
             'delete-card' => '',
             default => '?key=' . rawurlencode(cmsField($_POST, 'key')),
@@ -124,7 +135,7 @@ try {
 $flash = $_SESSION['flash'] ?? '';
 unset($_SESSION['flash']);
 $view = is_string($_GET['view'] ?? null) ? $_GET['view'] : 'platforms';
-if (!in_array($view, ['platforms', 'new', 'delete', 'proof', 'texts', 'password'], true)) $view = 'platforms';
+if (!in_array($view, ['platforms', 'new', 'delete', 'proof', 'delete-proof', 'texts', 'password'], true)) $view = 'platforms';
 $key = is_string($_GET['key'] ?? null) ? $_GET['key'] : '';
 $csrf = $_SESSION['csrf'] ?? '';
 ?>
@@ -135,7 +146,7 @@ $csrf = $_SESSION['csrf'] ?? '';
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <title>CMS · SpawnVault</title>
-  <link rel="stylesheet" href="cms.css">
+  <link rel="stylesheet" href="cms.css?v=payment-proofs-1">
 </head>
 <body>
 <header class="topbar">
@@ -164,6 +175,20 @@ $csrf = $_SESSION['csrf'] ?? '';
 </main>
 <?php else:
     $cards = $content['cards'];
+    $proofs = $content['paymentProofs'] ?? [];
+    $proofKey = is_string($_GET['proof_key'] ?? null) ? $_GET['proof_key'] : '';
+    $proofCard = is_string($_GET['card'] ?? null) && isset($cards[$_GET['card']]) ? $_GET['card'] : '';
+    $proofCreating = $view === 'proof' && $proofKey === 'new';
+    if ($proofCreating) {
+        $proofKey = ($_SERVER['REQUEST_METHOD'] === 'POST' && is_string($_POST['key'] ?? null)) ? $_POST['key'] : 'proof-' . bin2hex(random_bytes(8));
+    } elseif (in_array($view, ['proof', 'delete-proof'], true) && $proofKey !== '' && !isset($proofs[$proofKey])) {
+        $error = 'Bukti pembayaran tidak ditemukan. Pilih bukti yang masih tersedia.';
+        $view = 'proof';
+        $proofKey = '';
+    }
+    if ($view === 'delete-proof' && $proofKey === '') $view = 'proof';
+    $proofEditing = $view === 'proof' && $proofKey !== '';
+    $proofItem = $proofs[$proofKey] ?? ['type' => 'link', 'url' => '', 'title' => ['id' => '', 'en' => ''], 'note' => ['id' => '', 'en' => ''], 'card' => $proofCard, 'section' => ''];
     if ($view === 'texts') {
         if (!isset($content['translations']['en'][$key])) $key = 'hero-h1';
     } elseif ($view === 'new') {
@@ -178,7 +203,7 @@ $csrf = $_SESSION['csrf'] ?? '';
 <a class="skip" href="#editor">Lewati ke editor</a>
 <nav class="tabs" aria-label="Bagian CMS">
   <?php foreach (['platforms' => 'Platform', 'proof' => 'Bukti pembayaran', 'texts' => 'Teks halaman', 'password' => 'Ganti password'] as $tab => $label): ?>
-  <a href="?view=<?= e($tab) ?>" <?= ($view === $tab || ($tab === 'platforms' && $cardView)) ? 'aria-current="page"' : '' ?>><?= e($label) ?></a>
+  <a href="?view=<?= e($tab) ?>" <?= ($view === $tab || ($tab === 'platforms' && $cardView) || ($tab === 'proof' && $view === 'delete-proof')) ? 'aria-current="page"' : '' ?>><?= e($label) ?></a>
   <?php endforeach ?>
 </nav>
 <div class="workspace <?= $cardView ? '' : 'single' ?>">
@@ -213,24 +238,107 @@ $csrf = $_SESSION['csrf'] ?? '';
       </select><button class="button secondary" type="submit">Buka teks</button>
     </form>
     <?php endif ?>
-    <?php if ($view === 'platforms' && !$cards): ?>
+    <?php if ($view === 'proof' && !$proofEditing): ?>
+    <h1>Bukti pembayaran</h1>
+    <p><?= $proofCard !== '' ? 'Bukti yang tampil di kartu ' . e($cards[$proofCard]['name']['id']) . ', termasuk bukti dari kategorinya.' : 'Tambahkan foto atau link untuk kartu, kategori, atau keduanya. Pengunjung membukanya lewat tombol Prove di pojok kanan atas kartu.' ?></p>
+    <div class="proof-toolbar">
+      <a class="button" href="?view=proof&amp;proof_key=new<?= $proofCard !== '' ? '&amp;card=' . e($proofCard) : '' ?>">Tambah bukti</a>
+      <?php if ($proofCard !== ''): ?><a href="?view=proof">Lihat semua bukti</a><?php endif ?>
+    </div>
+    <?php
+      $listedProofs = $proofCard === '' ? $proofs : array_filter($proofs, fn (array $item): bool => ($item['card'] ?? '') === $proofCard || ($item['section'] ?? '') === $cards[$proofCard]['section']);
+      if (!$listedProofs):
+    ?>
+    <p class="proof-empty">Belum ada bukti pembayaran<?= $proofCard !== '' ? ' untuk kartu ini' : '' ?>. Pilih Tambah bukti untuk memasang foto atau link pertama.</p>
+    <?php else: ?>
+    <ul class="proof-list">
+      <?php foreach ($listedProofs as $proofId => $item): ?>
+      <li class="proof-row">
+        <?php if ($item['type'] === 'image'): ?>
+        <img class="proof-thumbnail" src="<?= e($item['url']) ?>" alt="<?= e($item['title']['id']) ?>" width="96" height="72" loading="lazy">
+        <?php endif ?>
+        <div class="proof-summary">
+          <a class="proof-title" href="<?= e($item['url']) ?>" target="_blank" rel="noopener noreferrer"><?= e($item['title']['id']) ?></a>
+          <p><?= $item['type'] === 'image' ? 'Foto' : 'Link' ?><?php if (($item['card'] ?? '') !== ''): ?> · Kartu: <?= e($cards[$item['card']]['name']['id'] ?? 'Kartu sudah dihapus') ?><?php endif ?><?php if (($item['section'] ?? '') !== ''): ?> · Kategori: <?= e(str_replace(' — ', ', ', $content['sections'][$item['section']] ?? 'Kategori tidak tersedia')) ?><?php endif ?></p>
+        </div>
+        <div class="proof-actions">
+          <a href="?view=proof&amp;proof_key=<?= e($proofId) ?>" aria-label="<?= e('Edit bukti ' . $item['title']['id']) ?>">Edit</a>
+        </div>
+      </li>
+      <?php endforeach ?>
+    </ul>
+    <?php endif ?>
+    <?php elseif ($view === 'platforms' && !$cards): ?>
     <h1>Belum ada kartu</h1>
     <p>Tambahkan platform pertama dan pilih kategorinya.</p>
     <a class="button" href="?view=new">Tambah kartu</a>
     <?php else: ?>
-    <form method="post" class="edit-form">
+    <form method="post" class="edit-form"<?= $proofEditing ? ' enctype="multipart/form-data"' : '' ?>>
       <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
       <input type="hidden" name="revision" value="<?= e(cmsRevision($content)) ?>">
-      <input type="hidden" name="key" value="<?= e($key) ?>">
+      <input type="hidden" name="key" value="<?= e($proofEditing || $view === 'delete-proof' ? $proofKey : $key) ?>">
       <?php if ($view === 'proof'): ?>
-      <input type="hidden" name="action" value="save-proof">
-      <h1>Bukti pembayaran AI Trainer</h1>
-      <p>Tombol ini muncul di bagian AI Trainer pada website.</p>
-      <?php field('url', 'Link bukti pembayaran', $content['proof']['url'], 'url'); ?>
+      <?php
+          $proofRetry = $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save-payment-proof';
+          $selectedType = $proofRetry && is_string($_POST['type'] ?? null) ? $_POST['type'] : $proofItem['type'];
+          $selectedCard = $proofRetry && is_string($_POST['card'] ?? null) ? $_POST['card'] : ($proofItem['card'] ?? '');
+          $selectedProofSection = $proofRetry && is_string($_POST['section'] ?? null) ? $_POST['section'] : ($proofItem['section'] ?? '');
+      ?>
+      <input type="hidden" name="action" value="save-payment-proof">
+      <h1><?= $proofCreating ? 'Tambah bukti pembayaran' : 'Edit bukti pembayaran' ?></h1>
+      <p>Pilih kartu, kategori, atau keduanya. Bukti kategori muncul di semua kartu pada kategori tersebut.</p>
       <div class="columns">
-        <div><?php field('label_id', 'Teks tombol (Indonesia)', $content['proof']['label']['id']); field('note_id', 'Keterangan (Indonesia)', $content['proof']['note']['id']); ?></div>
-        <div><?php field('label_en', 'Button text (English)', $content['proof']['label']['en']); field('note_en', 'Description (English)', $content['proof']['note']['en']); ?></div>
+        <div><?php field('title_id', 'Judul bukti (Indonesia)', $proofItem['title']['id'], 'text', true, 160); field('note_id', 'Keterangan (opsional)', $proofItem['note']['id'] ?? '', 'textarea', false, 1000); ?></div>
+        <div><?php field('title_en', 'Judul bukti (English, opsional)', $proofItem['title']['en'] ?? '', 'text', false, 160); field('note_en', 'Description (English, optional)', $proofItem['note']['en'] ?? '', 'textarea', false, 1000); ?><p class="help">Jika bahasa Inggris dikosongkan, versi Indonesia akan dipakai.</p></div>
       </div>
+      <!-- Native fieldsets and picker options are controls, not repeating content rows. -->
+      <fieldset data-slop-allow="overstuffed-row"><legend>Foto atau link</legend>
+        <label for="proof-type">Jenis bukti</label>
+        <select id="proof-type" name="type">
+          <option value="link" <?= $selectedType === 'link' ? 'selected' : '' ?>>Link</option>
+          <option value="image" <?= $selectedType === 'image' ? 'selected' : '' ?>>Foto</option>
+        </select>
+        <?php field('url', 'URL bukti (untuk jenis Link)', $proofItem['type'] === 'link' ? $proofItem['url'] : '', 'url', false); ?>
+        <p class="help">Gunakan link https://, misalnya TikTok atau halaman bukti pembayaran.</p>
+        <label for="proof-image">Unggah foto (untuk jenis Foto)</label>
+        <input id="proof-image" type="file" name="proof_image" accept="image/jpeg,image/png,image/webp" aria-describedby="proof-image-help">
+        <p id="proof-image-help" class="help">JPG, PNG, atau WebP, maksimal 2 MB. <?= $proofItem['type'] === 'image' ? 'Biarkan kosong untuk memakai foto saat ini.' : 'Pilih foto jika jenis bukti yang dipakai adalah Foto.' ?> Foto akan dapat dilihat pengunjung.</p>
+        <?php if ($proofItem['type'] === 'image'): ?>
+        <figure class="proof-preview"><a href="<?= e($proofItem['url']) ?>" target="_blank" rel="noopener noreferrer"><img src="<?= e($proofItem['url']) ?>" alt="<?= e($proofItem['title']['id']) ?>" loading="lazy"></a><figcaption>Foto saat ini. Pilih file baru untuk menggantinya.</figcaption></figure>
+        <?php endif ?>
+      </fieldset>
+      <fieldset data-slop-allow="overstuffed-row"><legend>Tampilkan di</legend>
+        <p class="help">Isi minimal satu pilihan. Keduanya boleh dipilih untuk memakai bukti yang sama di kartu dan kategori.</p>
+        <div class="columns">
+          <div data-slop-allow="overstuffed-row">
+            <label for="proof-card">Kartu</label>
+            <select id="proof-card" name="card">
+              <option value="">Tidak dipasang ke kartu tertentu</option>
+              <?php foreach ($content['sections'] as $sectionId => $sectionName): ?>
+              <optgroup label="<?= e(str_replace(' — ', ', ', $sectionName)) ?>" data-slop-allow="overstuffed-row">
+                <?php foreach ($cards as $cardId => $item): if ($item['section'] !== $sectionId) continue; ?>
+                <option value="<?= e($cardId) ?>" <?= $selectedCard === $cardId ? 'selected' : '' ?>><?= e($item['name']['id']) ?></option>
+                <?php endforeach ?>
+              </optgroup>
+              <?php endforeach ?>
+            </select>
+          </div>
+          <div data-slop-allow="overstuffed-row">
+            <label for="proof-section">Kategori</label>
+            <select id="proof-section" name="section">
+              <option value="">Tidak dipasang ke seluruh kategori</option>
+              <?php foreach ($content['sections'] as $sectionId => $sectionName): ?>
+              <option value="<?= e($sectionId) ?>" <?= $selectedProofSection === $sectionId ? 'selected' : '' ?>><?= e(str_replace(' — ', ', ', $sectionName)) ?></option>
+              <?php endforeach ?>
+            </select>
+          </div>
+        </div>
+      </fieldset>
+      <?php elseif ($view === 'delete-proof'): ?>
+      <input type="hidden" name="action" value="delete-payment-proof">
+      <input type="hidden" name="confirm" value="yes">
+      <h1>Hapus bukti pembayaran?</h1>
+      <p><strong><?= e($proofItem['title']['id']) ?></strong> akan dihapus dari semua kartu dan kategori tempat bukti ini dipasang.</p>
       <?php elseif ($view === 'texts'): ?>
       <input type="hidden" name="action" value="save-text">
       <div class="columns">
@@ -294,12 +402,13 @@ $csrf = $_SESSION['csrf'] ?? '';
       </fieldset>
       <?php endforeach; endif ?>
       <div class="savebar">
-        <button class="button <?= $view === 'delete' ? 'danger' : '' ?>" type="submit"><?= match ($view) { 'password' => 'Ganti password', 'new' => 'Tambah kartu', 'delete' => 'Hapus kartu', default => 'Simpan perubahan' } ?></button>
-        <?php if ($view === 'new' || $view === 'delete'): ?><a href="./<?= $view === 'delete' ? '?key=' . e($key) : '' ?>">Batal</a><?php endif ?>
+        <button class="button <?= in_array($view, ['delete', 'delete-proof'], true) ? 'danger' : '' ?>" type="submit"><?= match ($view) { 'password' => 'Ganti password', 'new' => 'Tambah kartu', 'delete' => 'Hapus kartu', 'proof' => 'Simpan bukti', 'delete-proof' => 'Hapus bukti', default => 'Simpan perubahan' } ?></button>
+        <?php if (in_array($view, ['proof', 'delete-proof'], true)): ?><a href="?view=proof">Batal</a><?php elseif ($view === 'new' || $view === 'delete'): ?><a href="./<?= $view === 'delete' ? '?key=' . e($key) : '' ?>">Batal</a><?php endif ?>
         <span><?= $view === 'password' ? 'Kamu akan diminta masuk kembali.' : 'Perubahan tampil setelah website dimuat ulang.' ?></span>
       </div>
     </form>
-    <?php if ($view === 'platforms'): ?><p class="delete-card"><a href="?view=delete&amp;key=<?= e($key) ?>">Hapus kartu ini</a></p><?php endif ?>
+    <?php if ($view === 'platforms'): ?><div class="card-editor-links"><a href="?view=proof&amp;card=<?= e($key) ?>">Kelola bukti pembayaran kartu ini</a><a class="delete-card" href="?view=delete&amp;key=<?= e($key) ?>">Hapus kartu ini</a></div><?php endif ?>
+    <?php if ($proofEditing && !$proofCreating): ?><p><a class="delete-proof" href="?view=delete-proof&amp;proof_key=<?= e($proofKey) ?>">Hapus bukti ini</a></p><?php endif ?>
     <?php endif ?>
   </main>
 </div>

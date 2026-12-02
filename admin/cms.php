@@ -27,11 +27,79 @@ function cmsContent(): array
     $defaults = cmsJson(dirname(__DIR__) . '/data/content.default.json');
     $path = cmsDirectory() . '/content.json';
     // Saved overrides survive deployments; new source fields keep their defaults.
-    $content = is_file($path) ? array_replace_recursive($defaults, cmsJson($path)) : $defaults;
+    $saved = is_file($path) ? cmsJson($path) : [];
+    $content = array_replace_recursive($defaults, $saved);
+    // An explicitly saved collection, including an empty one, replaces the legacy proof.
+    $content['paymentProofs'] = array_key_exists('paymentProofs', $saved)
+        ? $saved['paymentProofs'] : ['legacy-ai-trainer' => cmsLegacyPaymentProof($content['proof'])];
+    if (!is_array($content['paymentProofs'])) throw new RuntimeException('Data bukti pembayaran tidak valid.');
     foreach ($content['deletedCards'] ?? [] as $key => $deleted) {
         if ($deleted) unset($content['cards'][$key]);
     }
     return $content;
+}
+
+function cmsLegacyPaymentProof(array $proof): array
+{
+    return [
+        'type' => 'link', 'url' => $proof['url'],
+        'title' => $proof['label'] ?? ['id' => 'Bukti pembayaran AI Trainer', 'en' => 'AI Trainer payment proof'],
+        'note' => $proof['note'], 'card' => '', 'section' => 'ai-trainer',
+    ];
+}
+
+function cmsProofImageFiles(array $content): array
+{
+    $files = [];
+    foreach ($content['paymentProofs'] ?? [] as $proof) {
+        $file = $proof['file'] ?? '';
+        if (($proof['type'] ?? '') === 'image' && is_string($file)
+            && preg_match('/\A[a-f0-9]{32}\.(?:jpg|png|webp)\z/', $file)) $files[] = $file;
+    }
+    return array_unique($files);
+}
+
+function cmsCleanupProofImages(array $before, array $after): void
+{
+    foreach (array_diff(cmsProofImageFiles($before), cmsProofImageFiles($after)) as $file) {
+        $path = cmsDirectory() . '/proof-images/' . $file;
+        if (is_file($path) && !@unlink($path)) error_log('SpawnVault CMS: Foto bukti yang tidak dipakai belum dapat dihapus.');
+    }
+}
+
+function cmsStoreProofImage(array $upload): string
+{
+    $error = $upload['error'] ?? UPLOAD_ERR_NO_FILE;
+    if ($error === UPLOAD_ERR_INI_SIZE || $error === UPLOAD_ERR_FORM_SIZE) {
+        throw new InvalidArgumentException('Foto terlalu besar. Pilih JPG, PNG, atau WebP maksimal 2 MB.');
+    }
+    $temporary = $upload['tmp_name'] ?? '';
+    if ($error !== UPLOAD_ERR_OK || !is_string($temporary) || !is_uploaded_file($temporary)) {
+        throw new InvalidArgumentException('Foto belum berhasil diunggah. Pilih ulang file lalu coba lagi.');
+    }
+    $size = filesize($temporary);
+    $dimensions = @getimagesize($temporary);
+    $formats = ['image/jpeg' => ['jpg', IMAGETYPE_JPEG], 'image/png' => ['png', IMAGETYPE_PNG], 'image/webp' => ['webp', IMAGETYPE_WEBP]];
+    $format = $formats[(new finfo(FILEINFO_MIME_TYPE))->file($temporary)] ?? null;
+    if (!$format || !$dimensions || $dimensions[2] !== $format[1]) {
+        throw new InvalidArgumentException('File harus berupa foto JPG, PNG, atau WebP yang valid.');
+    }
+    if ($size === false || $size < 1 || $size > 2 * 1024 * 1024 || $dimensions[0] < 1 || $dimensions[1] < 1
+        || $dimensions[0] > 12000 || $dimensions[1] > 12000 || $dimensions[0] * $dimensions[1] > 12000000) {
+        throw new InvalidArgumentException('Foto terlalu besar. Gunakan maksimal 2 MB dan 12 megapiksel.');
+    }
+    $directory = cmsDirectory() . '/proof-images';
+    if (!is_dir($directory) && !mkdir($directory, 0700) && !is_dir($directory)) {
+        throw new RuntimeException('Penyimpanan foto bukti belum tersedia.');
+    }
+    $file = bin2hex(random_bytes(16)) . '.' . $format[0];
+    $path = $directory . '/' . $file;
+    if (!move_uploaded_file($temporary, $path)) throw new RuntimeException('Foto bukti belum tersimpan. Coba lagi.');
+    if (!chmod($path, 0600)) {
+        @unlink($path);
+        throw new RuntimeException('Foto bukti belum dapat disimpan secara privat.');
+    }
+    return $file;
 }
 
 function cmsRevision(array $content): string
@@ -125,15 +193,55 @@ function cmsNewCard(string $key): array
     ];
 }
 
-function cmsUpdate(array $content, array $input): array
+function cmsUpdate(array $content, array $input, array $files = []): array
 {
     $action = cmsField($input, 'action');
-    if ($action === 'save-proof') {
+    if ($action === 'save-payment-proof') {
+        $key = cmsField($input, 'key', 64);
+        $previous = $content['paymentProofs'][$key] ?? null;
+        if (!preg_match('/\Aproof-[a-f0-9]{16}\z/', $key) && !($key === 'legacy-ai-trainer' && $previous)) {
+            throw new InvalidArgumentException('Bukti pembayaran tidak valid. Muat ulang halaman lalu coba lagi.');
+        }
+        if (!$previous && count($content['paymentProofs']) >= 100) {
+            throw new InvalidArgumentException('Maksimal 100 bukti pembayaran. Hapus bukti yang tidak dipakai terlebih dahulu.');
+        }
+        $proof = ['type' => cmsField($input, 'type', 10), 'card' => cmsField($input, 'card', 80, false), 'section' => cmsField($input, 'section', 80, false)];
+        if (!in_array($proof['type'], ['link', 'image'], true)) throw new InvalidArgumentException('Pilih foto atau link bukti pembayaran.');
+        if ($proof['card'] === '' && $proof['section'] === '') throw new InvalidArgumentException('Pilih minimal satu kartu atau kategori untuk bukti ini.');
+        if ($proof['card'] !== '' && !isset($content['cards'][$proof['card']])) throw new InvalidArgumentException('Pilih kartu yang masih tersedia.');
+        if ($proof['section'] !== '' && !isset($content['sections'][$proof['section']])) throw new InvalidArgumentException('Pilih kategori yang tersedia.');
+        $proof['title']['id'] = cmsField($input, 'title_id', 160);
+        $proof['title']['en'] = cmsField($input, 'title_en', 160, false) ?: $proof['title']['id'];
+        $proof['note']['id'] = cmsField($input, 'note_id', 1000, false);
+        $proof['note']['en'] = cmsField($input, 'note_en', 1000, false) ?: $proof['note']['id'];
+        if ($proof['type'] === 'link') {
+            $proof['url'] = cmsUrl($input, 'url');
+        } else {
+            $upload = $files['proof_image'] ?? [];
+            if (!is_array($upload)) throw new InvalidArgumentException('File foto tidak valid. Pilih ulang foto.');
+            if (($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+                $proof['file'] = cmsStoreProofImage($upload);
+            } elseif (($previous['type'] ?? '') === 'image' && in_array($previous['file'] ?? '', cmsProofImageFiles($content), true)
+                && is_file(cmsDirectory() . '/proof-images/' . $previous['file'])) {
+                $proof['file'] = $previous['file'];
+            } else {
+                throw new InvalidArgumentException('Pilih foto JPG, PNG, atau WebP untuk bukti pembayaran ini.');
+            }
+            $proof['url'] = '/api/proof-image.php?file=' . $proof['file'];
+        }
+        $content['paymentProofs'][$key] = $proof;
+    } elseif ($action === 'delete-payment-proof') {
+        $key = cmsField($input, 'key', 64);
+        if (!isset($content['paymentProofs'][$key])) throw new InvalidArgumentException('Bukti pembayaran tidak ditemukan.');
+        if (($input['confirm'] ?? '') !== 'yes') throw new InvalidArgumentException('Konfirmasi penghapusan bukti pembayaran terlebih dahulu.');
+        unset($content['paymentProofs'][$key]);
+    } elseif ($action === 'save-proof') {
         $content['proof']['url'] = cmsUrl($input, 'url');
         foreach (['id', 'en'] as $lang) {
             $content['proof']['label'][$lang] = cmsField($input, 'label_' . $lang, 80);
             $content['proof']['note'][$lang] = cmsField($input, 'note_' . $lang, 300);
         }
+        if (isset($content['paymentProofs']['legacy-ai-trainer'])) $content['paymentProofs']['legacy-ai-trainer'] = cmsLegacyPaymentProof($content['proof']);
     } elseif ($action === 'save-text') {
         $key = cmsField($input, 'key');
         if (!array_key_exists($key, $content['translations']['en'])) {
@@ -153,6 +261,11 @@ function cmsUpdate(array $content, array $input): array
         // Keep a deletion marker so deployment defaults cannot restore the card.
         $content['deletedCards'][$key] = true;
         unset($content['cards'][$key]);
+        foreach ($content['paymentProofs'] ?? [] as $proofKey => $proof) {
+            if (($proof['card'] ?? '') !== $key) continue;
+            if (($proof['section'] ?? '') !== '') $content['paymentProofs'][$proofKey]['card'] = '';
+            else unset($content['paymentProofs'][$proofKey]);
+        }
     } elseif ($action === 'save-card' || $action === 'create-card') {
         $key = cmsField($input, 'key');
         if ($action === 'create-card') {

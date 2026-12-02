@@ -1,5 +1,124 @@
 (() => {
   let content;
+  let proofDialog;
+  let activeProofCard;
+
+  function proofsForCard(key, card) {
+    const proofs = Object.prototype.hasOwnProperty.call(content, 'paymentProofs') ? content.paymentProofs : {
+      'legacy-ai-trainer': { type: 'link', url: content.proof?.url, title: content.proof?.label || { id: 'Bukti pembayaran AI Trainer', en: 'AI Trainer payment proof' }, note: content.proof?.note, card: '', section: 'ai-trainer' },
+    };
+    return Object.values(proofs || {}).filter(proof => {
+      if (!proof || (proof.card !== key && proof.section !== card.section)) return false;
+      if (proof.type === 'image') return /^\/api\/proof-image\.php\?file=[a-f0-9]{32}\.(jpg|png|webp)$/.test(proof.url);
+      if (proof.type !== 'link' || typeof proof.url !== 'string') return false;
+      try {
+        const url = new URL(proof.url);
+        return url.protocol === 'https:' && !url.username && !url.password;
+      } catch (_) { return false; }
+    });
+  }
+
+  function renderProofDialog(lang) {
+    if (!activeProofCard || !proofDialog) return;
+    const card = content.cards[activeProofCard];
+    const proofs = card ? proofsForCard(activeProofCard, card) : [];
+    if (!proofs.length) {
+      proofDialog.close();
+      activeProofCard = null;
+      return;
+    }
+    proofDialog.querySelector('h2').textContent = (lang === 'id' ? 'Bukti pembayaran: ' : 'Payment proof: ') + card.name[lang];
+    proofDialog.querySelector('.proof-close').textContent = lang === 'id' ? 'Tutup' : 'Close';
+    const list = proofDialog.querySelector('.proof-list');
+    list.replaceChildren();
+    proofs.forEach(proof => {
+      const item = document.createElement('article');
+      item.className = 'proof-entry';
+      const title = document.createElement('h3');
+      title.textContent = proof.title?.[lang] || proof.title?.id || (lang === 'id' ? 'Bukti pembayaran' : 'Payment proof');
+      item.append(title);
+      const note = proof.note?.[lang] || proof.note?.id;
+      if (note) {
+        const description = document.createElement('p');
+        description.textContent = note;
+        item.append(description);
+      }
+      const link = document.createElement('a');
+      link.href = proof.url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      if (proof.type === 'image') {
+        const image = document.createElement('img');
+        image.src = proof.url;
+        image.alt = title.textContent;
+        image.loading = 'lazy';
+        image.decoding = 'async';
+        link.className = 'proof-image-link';
+        link.setAttribute('aria-label', (lang === 'id' ? 'Buka foto: ' : 'Open photo: ') + title.textContent);
+        link.append(image);
+        const unavailable = document.createElement('p');
+        unavailable.className = 'proof-image-error';
+        unavailable.hidden = true;
+        unavailable.textContent = lang === 'id' ? 'Foto tidak tersedia. Muat ulang halaman lalu coba lagi.' : 'Photo unavailable. Reload the page and try again.';
+        image.addEventListener('error', () => { link.hidden = true; unavailable.hidden = false; });
+        item.append(link, unavailable);
+      } else {
+        link.className = 'proof-source-link';
+        link.textContent = lang === 'id' ? 'Lihat bukti pembayaran' : 'View payment proof';
+        item.append(link);
+      }
+      list.append(item);
+    });
+  }
+
+  function openProofs(key) {
+    activeProofCard = key;
+    if (!proofDialog) {
+      proofDialog = document.createElement('dialog');
+      proofDialog.id = 'payment-proofs';
+      proofDialog.className = 'proof-dialog';
+      proofDialog.setAttribute('aria-labelledby', 'payment-proofs-title');
+      proofDialog.setAttribute('data-lenis-prevent', '');
+      const header = document.createElement('div');
+      header.className = 'proof-dialog-header';
+      const title = document.createElement('h2');
+      title.id = 'payment-proofs-title';
+      const close = document.createElement('button');
+      close.type = 'button';
+      close.className = 'proof-close';
+      close.addEventListener('click', () => proofDialog.close());
+      header.append(title, close);
+      const list = document.createElement('div');
+      list.className = 'proof-list';
+      proofDialog.append(header, list);
+      proofDialog.addEventListener('close', () => { activeProofCard = null; });
+      proofDialog.addEventListener('click', event => { if (event.target === proofDialog) proofDialog.close(); });
+      document.body.append(proofDialog);
+    }
+    renderProofDialog(document.documentElement.lang === 'id' ? 'id' : 'en');
+    if (activeProofCard && !proofDialog.open) proofDialog.showModal();
+  }
+
+  function renderProofButton(element, key, card, lang) {
+    const proofs = proofsForCard(key, card);
+    let button = element.querySelector('.card-prove');
+    element.classList.toggle('has-payment-proof', proofs.length > 0);
+    if (!proofs.length) {
+      if (button) button.remove();
+      return;
+    }
+    if (!button) {
+      button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'card-prove';
+      button.textContent = 'Prove';
+      button.setAttribute('aria-haspopup', 'dialog');
+      button.setAttribute('aria-controls', 'payment-proofs');
+      button.addEventListener('click', () => openProofs(key));
+      element.prepend(button);
+    }
+    button.setAttribute('aria-label', (lang === 'id' ? 'Bukti pembayaran: ' : 'Payment proof: ') + card.name[lang]);
+  }
 
   function richText(element, value) {
     const template = document.createElement('template');
@@ -72,7 +191,7 @@
         body = document.createElement('div');
         body.className = 'card-body';
         Array.from(element.children).forEach(child => {
-          if (!child.classList.contains('card-links')) body.append(child);
+          if (!child.classList.contains('card-links') && !child.classList.contains('card-prove')) body.append(child);
         });
         element.prepend(body);
       }
@@ -114,13 +233,9 @@
         button.addEventListener('click', () => copyCode(button, card.code));
         code.replaceChildren(lang === 'id' ? 'Kode: ' : 'Code: ', value, button);
       }
+      renderProofButton(element, key, card, lang);
     });
-    const proof = document.querySelector('[data-cms-proof]');
-    if (proof && /^https:\/\//i.test(content.proof.url)) {
-      proof.href = content.proof.url;
-      proof.textContent = content.proof.label[lang];
-      document.querySelector('[data-cms-proof-note]').textContent = content.proof.note[lang];
-    }
+    renderProofDialog(lang);
     // Reapply the current filter after its metadata changes, without toggling it off.
     if (typeof setFilter === 'function' && typeof currentFilter !== 'undefined') {
       const active = document.querySelector('.filter-btn.active');
