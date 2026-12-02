@@ -17,7 +17,9 @@ Simpan username/password yang ditampilkan setup di password manager. Password ti
 
 Syarat: PHP 8+ dengan ekstensi mbstring dan session, PHP aktif untuk domain ini, serta HTTPS. Workflow mengecek versi PHP CLI dan sintaks sebelum menyalin website. PHP-FPM/Apache pada domain harus menggunakan versi yang sesuai juga; pemeriksaan CLI tidak membuktikan pengaturan web server.
 
-Sesudah kode tersedia di repository VPS, jalankan setup sebagai user yang menjalankan PHP untuk website, misalnya user `el`:
+Workflow mendukung aktivasi sekali melalui repository secret `SPAWNVAULT_CMS_ACCOUNT_JSON`. Isinya berupa objek akun privat dengan `username` dan `password_hash` bcrypt yang sudah dibuat secara lokal. Kirim melalui GitHub Secrets dengan enkripsi public key GitHub; jangan masukkan nilai secret ke source, argumen shell, atau log. Workflow meneruskannya melalui stdin ke `setup-cms.php --account-stdin`, yang memvalidasi username, format hash, dan rentang cost bcrypt sebelum menulis konfigurasi. Password lokal tetap dapat dipakai di VPS jika hash yang sama dipindahkan melalui jalur ini. Konfigurasi server yang sudah ada selalu dipertahankan; aktivasi otomatis tidak mereset password atau konten.
+
+Untuk aktivasi manual setelah kode tersedia di repository VPS, jalankan setup sebagai user yang menjalankan PHP untuk website, misalnya user `el`:
 
 ```bash
 cd /home/el/web/spawnvault.respawnsociety.web.id/repo

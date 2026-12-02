@@ -29,6 +29,7 @@ jobs:
           php -l admin/cms.php
           php -l admin/index.php
           php -l api/content.php
+          php -l scripts/setup-cms.php
           mkdir -p "$WEB_ROOT"
           rsync -av --delete \
             --exclude='.git' \
@@ -45,3 +46,16 @@ jobs:
             --exclude='/tests/' \
             "$REPO_DIR"/ "$WEB_ROOT"/
           echo "Deploy selesai!"
+      - name: Initialize private CMS account when configured
+        env:
+          SPAWNVAULT_CMS_ACCOUNT_JSON: ${{ secrets.SPAWNVAULT_CMS_ACCOUNT_JSON }}
+        run: |
+          set -euo pipefail
+          CMS_CONFIG=/home/el/web/spawnvault.respawnsociety.web.id/.spawnvault-cms/config.json
+          if [ -f "$CMS_CONFIG" ]; then
+            echo "Akun CMS sudah aktif; konfigurasi tetap dipertahankan."
+          elif [ -n "$SPAWNVAULT_CMS_ACCOUNT_JSON" ]; then
+            printf '%s' "$SPAWNVAULT_CMS_ACCOUNT_JSON" | php /home/el/web/spawnvault.respawnsociety.web.id/repo/scripts/setup-cms.php --account-stdin
+          else
+            echo "::warning::Aktifkan akun CMS melalui setup privat atau secret SPAWNVAULT_CMS_ACCOUNT_JSON."
+          fi

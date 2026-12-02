@@ -5,10 +5,38 @@ const path = require('node:path');
 const net = require('node:net');
 const http = require('node:http');
 const vm = require('node:vm');
-const { spawn, execFileSync } = require('node:child_process');
+const { spawn, spawnSync, execFileSync } = require('node:child_process');
 
 const root = path.resolve(__dirname, '..');
 const tempRoot = path.resolve(root, '..', '.tmp');
+
+test('deployment setup imports a hash privately and never overwrites an existing account', () => {
+  fs.mkdirSync(tempRoot, { recursive: true });
+  const directory = fs.mkdtempSync(path.join(tempRoot, 'cms-test-'));
+  const env = { ...process.env, SPAWNVAULT_CMS_DIR: directory };
+  const args = ['scripts/setup-cms.php', '--account-stdin'];
+  try {
+    for (const passwordHash of ['plaintext', '$2y$99$' + 'A'.repeat(53), '$2y$10$' + '!'.repeat(53)]) {
+      const invalid = spawnSync('php', args, { cwd: root, env, input: JSON.stringify({ username: 'import_admin', password_hash: passwordHash }), encoding: 'utf8' });
+      assert.equal(invalid.status, 1);
+      assert.ok(!fs.existsSync(path.join(directory, 'config.json')));
+    }
+    const hash = execFileSync('php', ['-r', 'echo password_hash("known-test-password-123", PASSWORD_DEFAULT);'], { encoding: 'utf8' });
+    const account = { username: 'import_admin', password_hash: hash };
+    const output = execFileSync('php', args, { cwd: root, env, input: JSON.stringify(account), encoding: 'utf8' });
+    assert.match(output, /Username: import_admin/);
+    assert.ok(!output.includes(hash));
+    assert.ok(!output.includes('known-test-password-123'));
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(directory, 'config.json'))), account);
+    const repeated = spawnSync('php', args, { cwd: root, env, input: JSON.stringify({ ...account, username: 'other_admin' }), encoding: 'utf8' });
+    assert.equal(repeated.status, 1);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(directory, 'config.json'))), account);
+  } finally {
+    assert.equal(path.dirname(directory), tempRoot);
+    assert.ok(path.basename(directory).startsWith('cms-test-'));
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
 
 test('CMS login, publishing, validation, conflicts, and password rotation', async t => {
   fs.mkdirSync(tempRoot, { recursive: true });
