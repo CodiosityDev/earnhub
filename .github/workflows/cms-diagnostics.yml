@@ -1,0 +1,65 @@
+name: Diagnose SpawnVault CMS
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  diagnose:
+    runs-on: self-hosted
+    timeout-minutes: 2
+    steps:
+      - name: Check CMS runtime without exposing account data
+        shell: bash
+        run: |
+          set -euo pipefail
+          DOMAIN=spawnvault.respawnsociety.web.id
+          BASE=/home/el/web/$DOMAIN
+          echo "Storage access below is checked as the runner, not PHP-FPM."
+          for target in "$BASE/.spawnvault-cms" "$BASE/.spawnvault-cms/config.json" "$BASE/.spawnvault-cms/sessions"; do
+            if [ -e "$target" ]; then
+              stat -c '%A %U:%G %n' "$target"
+              if [ -r "$target" ]; then echo "runner_readable=yes"; else echo "runner_readable=no"; fi
+              if [ -w "$target" ]; then echo "runner_writable=yes"; else echo "runner_writable=no"; fi
+            else
+              printf 'Missing or inaccessible: %s\n' "$target"
+            fi
+          done
+
+          for config in /home/el/conf/web/"$DOMAIN"/php-fpm.conf /etc/php/*/fpm/pool.d/"$DOMAIN".conf; do
+            if [ -r "$config" ]; then
+              printf 'PHP-FPM settings: %s\n' "$config"
+              awk '/^[ \t]*(user|group)[ \t]*=/ || /^[ \t]*php_(admin_)?value\[open_basedir\][ \t]*=/' "$config"
+            else
+              printf 'PHP-FPM settings not readable: %s\n' "$config"
+            fi
+          done
+
+          if ! curl --silent --show-error --max-time 20 --output /dev/null --write-out 'CMS HTTP status: %{http_code}\n' "https://$DOMAIN/admin/"; then
+            echo "CMS HTTPS request failed."
+          fi
+
+          readable_logs=0
+          for log in "$BASE/logs/error.log" "$BASE/logs/$DOMAIN.error.log" /var/log/apache2/domains/"$DOMAIN".error.log /var/log/nginx/domains/"$DOMAIN".error.log; do
+            if [ ! -r "$log" ]; then
+              printf 'Domain error log not readable: %s\n' "$log"
+              continue
+            fi
+            readable_logs=$((readable_logs + 1))
+            printf 'Counts from last 200 lines of %s (may include older requests):\n' "$log"
+            tail -n 200 "$log" | awk '
+              /SpawnVault CMS:/ { cms++ }
+              /open_basedir restriction in effect/ && /\.spawnvault-cms/ { basedir++ }
+              /Permission denied/ && /\.spawnvault-cms/ { permission++ }
+              /SpawnVault CMS: CMS belum diaktifkan/ { config++ }
+              /SpawnVault CMS: Sesi CMS tidak tersedia/ { sessions++ }
+              /SpawnVault CMS: (Syntax error|Malformed UTF-8|Control character error|Data CMS tidak valid)/ { json++ }
+              /SpawnVault CMS: Call to undefined function/ { functions++ }
+              END {
+                printf "cms_errors=%d open_basedir=%d permission_denied=%d config_inaccessible=%d session_directory_failed=%d invalid_json=%d undefined_function=%d\n", cms, basedir, permission, config, sessions, json, functions
+              }'
+          done
+          if [ "$readable_logs" -eq 0 ]; then
+            echo "No domain error logs are readable by this runner; diagnosis remains incomplete."
+          fi
