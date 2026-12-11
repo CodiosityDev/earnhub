@@ -139,8 +139,8 @@
     /* ═══ NAV ═══ */
     body > nav {
       position: sticky; top: 0; z-index: 200;
+      /* --nav-bg is already 94–96% opaque, so a backdrop blur here was invisible but repainted on every scroll frame */
       background: var(--nav-bg);
-      backdrop-filter: blur(20px);
       border-bottom: 1px solid var(--border);
       box-shadow: var(--nav-shadow);
     }

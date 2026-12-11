@@ -36,6 +36,8 @@ Setiap platform sudah:
 ├── about/index.html        # Halaman About
 ├── faq/index.html          # Halaman FAQ
 ├── app.js                  # JS: i18n, theme, filter, copy, nav, Lenis
+├── promo.js                # Banner karya terbaru Codiosity + slot iklan + Saweria
+├── api/codiosity-works.php # Membaca feed Codiosity di server (cache 6 jam) untuk banner
 ├── styles.css              # Styling
 ├── assets/                 # Logo & gambar
 ├── sitemap.xml             # SEO sitemap

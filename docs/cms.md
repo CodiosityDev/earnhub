@@ -40,7 +40,15 @@ Folder default untuk akun dan data adalah:
   sessions/       # sesi server
   login-*.json    # pembatasan percobaan login
   write.lock      # kunci penyimpanan
+  codiosity-works.json  # salinan karya terbaru Codiosity untuk banner (dibuat otomatis)
+  codiosity.lock        # kunci pembaruan banner
 ```
+
+## Banner karya Codiosity dan Saweria
+
+Banner di atas Filter menampilkan dua karya terbaru Codiosity, slot "Pasang iklan", dan tombol Saweria "Traktir kopi". Kartu di `index.html` adalah cadangan statis. `promo.js` memanggil `/api/codiosity-works.php`, yang membaca `https://codiosity.com/feed.xml` di server (item dengan kategori pertama `Produk`; nama produk dari kategori kedua), teks Inggris dari `og:description` halaman `/en/...`, dan gambar banner produk dari `https://codiosity.com/work`. Hasilnya disimpan di folder CMS privat dan diperbarui paling cepat setiap 6 jam (30 menit setelah gagal). Kalau karyanya sama dengan kartu cadangan, halaman tidak berubah; kalau Codiosity menambah produk baru, kartu baru muncul otomatis tanpa deploy.
+
+Endpoint hanya menghubungi `codiosity.com`, tanpa redirect, dengan batas waktu dan ukuran. Bila PHP, folder CMS, cURL/allow_url_fopen, atau SimpleXML tidak tersedia, endpoint menjawab 503 dan kartu cadangan tetap tampil. Untuk memperbarui kartu cadangan, ganti dua slide `data-work` di `index.html`, gambar di `assets/promo/`, dan teks `promo-*` di `index.html` serta `data/content.default.json`. Link slot iklan dan Saweria juga ada di `index.html`.
 
 Folder ini berada di luar `public_html` dan `repo`, sehingga tidak ikut `rsync --delete`. User PHP harus memiliki akses baca/tulis ke folder privat; gunakan permission 700 untuk folder dan 600 untuk file privat. `SPAWNVAULT_CMS_DIR` dapat mengubah lokasi, tetapi harus tetap di luar document root dan diizinkan oleh `open_basedir` PHP web. Pastikan folder privat tidak dipublikasikan lewat alias web server.
 
@@ -97,7 +105,9 @@ php -l admin/cms.php
 php -l admin/index.php
 php -l api/content.php
 php -l api/proof-image.php
+php -l api/codiosity-works.php
 node --check content.js
+node --check promo.js
 ```
 
 Test memakai server PHP dan folder privat sementara terisolasi. Cakupannya meliputi login, cookie, CSRF, akses anonim, penyimpanan publik, validasi URL/HTML/kategori, konflik edit, referral, tambah/pindah/hapus kartu, penanda penghapusan setelah default dimuat ulang, kondisi semua kartu dihapus, rotasi password, logout, serta pembatasan login lintas sesi. Bukti pembayaran diuji dengan unggahan multipart nyata, validasi format/ukuran/dimensi, target kartu dan kategori, penolakan unggahan tanpa izin atau revisi terbaru, endpoint foto, pembersihan foto bersama, dan penghapusan bukti lama tanpa muncul kembali. Test DOM tiruan menjalankan `content.js` untuk memeriksa penambahan, pemindahan, penghapusan, dan pergantian bahasa tanpa kartu ganda. Test tersebut tidak menggantikan pemeriksaan visual browser. Hasil lokal tidak membuktikan bahwa PHP/HTTPS dan permission pada VPS sudah dikonfigurasi.

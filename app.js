@@ -40,7 +40,8 @@
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const s = document.createElement('script');
     s.src = 'https://cdn.jsdelivr.net/npm/lenis@1.3.11/dist/lenis.min.js';
-    // TODO: add integrity="sha384-..." once you generate the SRI hash for this exact build (https://www.srihash.org/)
+    // Subresource Integrity: the browser refuses the file if the CDN ever serves different bytes.
+    s.integrity = 'sha384-kdY9hFBPoAPpxcrLihsO3APivFOxtQwSeYdzFD5CIIfLurwhdMrEHhkQxZJDkxgk';
     s.crossOrigin = 'anonymous';
     s.referrerPolicy = 'no-referrer';
     s.onload = () => {
@@ -56,7 +57,6 @@
         autoRaf: true,
       });
       window.lenis = lenis;
-      console.info('Lenis active', lenis);
       // make anchor links work nicely with Lenis
       document.addEventListener('click', e => {
         const a = e.target.closest('a[href^="#"], a[href^="/#"]');

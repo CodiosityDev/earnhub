@@ -825,7 +825,18 @@
       "footer-main": "<strong>SpawnVault</strong> — All platforms personally tested and confirmed paying. Always free to join.",
       "footer-sub": "Crypto values are volatile. Earnings vary by usage and region. © 2025",
       "card19-desc": "Test mobile games, earn points from playtime and feedback, then redeem for PayPal cash or gift cards.",
-      "halo-games-desc": "Play mini games inside the Halo app, collect rewards, then cash out to PayPal."
+      "halo-games-desc": "Play mini games inside the Halo app, collect rewards, then cash out to PayPal.",
+      "promo-eyebrow": "New from Codiosity",
+      "promo-work-cta": "Take a look →",
+      "promo-messy-text": "Spot genuine, fake or stolen items, haggle, repair them and sell them on. Coming to Google Play on 24 December 2026.",
+      "promo-esports-text": "Build your roster, set tactics and watch MOBA matches play out. Coming to Google Play on 20 December 2026.",
+      "promo-ad-eyebrow": "Ad space",
+      "promo-ad-title": "Advertise your business here",
+      "promo-ad-text": "Reach visitors who are looking for remote work and extra income.",
+      "promo-ad-cta": "Contact us →",
+      "promo-donate-ask": "Found this useful?",
+      "promo-donate": "Buy us a coffee",
+      "footer-donate": "Buy us a coffee on Saweria"
     },
     "id": {
       "hero-badge": "✦ Dicoba Sendiri — 100% Terbukti Bayar",
@@ -935,7 +946,18 @@
       "footer-main": "<strong>SpawnVault</strong> — Semua platform dicoba sendiri dan terbukti bayar. Selalu gratis untuk bergabung.",
       "footer-sub": "Nilai kripto fluktuatif. Penghasilan bervariasi tergantung penggunaan dan wilayah. © 2025",
       "card19-desc": "Test mobile games, earn points from playtime and feedback, then redeem for PayPal cash or gift cards.",
-      "halo-games-desc": "Main mini game di dalam app Halo, kumpulkan reward, lalu cash out ke PayPal."
+      "halo-games-desc": "Main mini game di dalam app Halo, kumpulkan reward, lalu cash out ke PayPal.",
+      "promo-eyebrow": "Karya baru Codiosity",
+      "promo-work-cta": "Lihat karyanya →",
+      "promo-messy-text": "Periksa barang asli, palsu, atau curian, tawar harga, perbaiki, lalu jual lagi. Rilis di Google Play 24 Desember 2026.",
+      "promo-esports-text": "Susun roster, atur taktik, dan tonton simulasi laga MOBA. Rilis di Google Play 20 Desember 2026.",
+      "promo-ad-eyebrow": "Slot iklan",
+      "promo-ad-title": "Pasang iklan usahamu di sini",
+      "promo-ad-text": "Tampil di depan pengunjung yang sedang mencari kerja remote dan penghasilan tambahan.",
+      "promo-ad-cta": "Hubungi kami →",
+      "promo-donate-ask": "Terbantu?",
+      "promo-donate": "Traktir kopi",
+      "footer-donate": "Traktir kopi lewat Saweria"
     }
   }
 }

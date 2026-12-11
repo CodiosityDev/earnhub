@@ -331,6 +331,12 @@ function cmsStartSession(): void
     }
     ini_set('session.use_strict_mode', '1');
     ini_set('session.use_only_cookies', '1');
+    // Every visit to the login page opens a session file. Debian/Ubuntu PHP turns garbage collection off and only
+    // cleans its own session folder by cron, so this private folder would grow forever; clean it here instead.
+    // Sessions end after one idle hour anyway (admin/index.php).
+    ini_set('session.gc_maxlifetime', '3600');
+    ini_set('session.gc_probability', '1');
+    ini_set('session.gc_divisor', '100');
     session_save_path($sessions);
     session_name('spawnvault_cms');
     session_set_cookie_params(['lifetime' => 0, 'path' => '/admin/', 'secure' => $secure, 'httponly' => true, 'samesite' => 'Strict']);

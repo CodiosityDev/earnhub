@@ -248,7 +248,8 @@
   async function loadContent() {
     for (const url of ['api/content.php', 'data/content.default.json']) {
       try {
-        const response = await fetch(url, { cache: 'no-store', credentials: 'omit' });
+        // no-cache: always ask the server, but an unchanged copy comes back as a body-less 304.
+        const response = await fetch(url, { cache: 'no-cache', credentials: 'omit' });
         if (!response.ok) continue;
         const data = await response.json();
         if (!data.translations?.id || !data.translations?.en || !data.cards || !data.proof) continue;

@@ -39,9 +39,7 @@ jobs:
           HOME: /tmp
           GIT_CONFIG_NOSYSTEM: "1"
         run: |
-          whoami
-          id
-          echo "HOME=$HOME"
+          set -euo pipefail
           REPO_DIR=/home/el/web/spawnvault.respawnsociety.web.id/repo
           WEB_ROOT=/home/el/web/spawnvault.respawnsociety.web.id/public_html
           git config --global --add safe.directory "$REPO_DIR"
@@ -56,9 +54,15 @@ jobs:
           php -l admin/index.php
           php -l api/content.php
           php -l api/proof-image.php
+          php -l api/codiosity-works.php
           php -l scripts/setup-cms.php
           mkdir -p "$WEB_ROOT"
-          rsync -av --delete \
+          # --delete-excluded also removes excluded files that older deploys left in the web root
+          # (listbug.md, DESIGN.md and side_income_EN.xlsx were still downloadable). The two P rules
+          # keep anything the server itself may hold there.
+          rsync -av --delete --delete-excluded \
+            --filter='P .spawnvault-cms' \
+            --filter='P .env*' \
             --exclude='.git' \
             --exclude='.github' \
             --exclude='*.md' \

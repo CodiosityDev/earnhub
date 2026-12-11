@@ -15,8 +15,10 @@
   <link rel="alternate" hreflang="id" href="https://spawnvault.respawnsociety.web.id/?lang=id" />
   <link rel="alternate" hreflang="x-default" href="https://spawnvault.respawnsociety.web.id/" />
   <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
-  <link rel="icon" type="image/png" href="/favicon.png">
-  <link rel="shortcut icon" href="/favicon.ico">
+  <!-- small icons: the tab only needs 32px; the 1254px favicon.png stays for the sitemap image -->
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/icon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-192.png">
+  <link rel="shortcut icon" href="/favicon.ico?v=2">
 
   <meta name="description" content="Butuh kerjaan? 22+ kerja remote dengan penghasilan dolar (USD) — AI trainer, surveys, passive income. Dibayar PayPal, modal 0, terbukti bayar." />
   <meta name="keywords" content="kerjaan remote, kerjaan remote untuk orang indonesia, butuh kerjaan, tempat mencari kerja di rumah, kerja di rumah, kerja dari rumah, kerja online dari rumah, WFH Indonesia, lowongan remote, lowongan kerja remote Indonesia, pekerjaan online dibayar dolar, kerja sampingan online, side hustle Indonesia, freelance Indonesia, freelance dibayar dolar, mencari kerja online, kerja remote luar negeri, kerja remote tanpa pengalaman, digital nomad Indonesia, penghasilan dolar, pendapatan dolar, gaji dolar, gaji USD, bayaran dolar, dibayar dolar, dibayar USD, penghasilan USD, penghasilan tambahan dolar, penghasilan dari rumah, penghasilan pasif dolar, dapat dolar dari hp, cara dapat USD legal, cara dapat penghasilan dolar dari rumah, aplikasi penghasil dolar, aplikasi penghasil uang dolar, apps that pay USD, earn USD from home, remote work Indonesia, work from home Indonesia, side income, side income USD, passive income, passive income USD, earn money online, AI trainer jobs Indonesia, paid surveys, play to earn Indonesia, pendapatan no scam, penghasilan no scam, aplikasi no scam, aplikasi terbukti bayar, aplikasi bukan penipuan, aplikasi anti scam, kerja online terbukti membayar, situs penghasil uang terbukti, legit earning apps, legitimate earning apps Indonesia, no scam earning apps, aplikasi penghasil uang aman, aplikasi penghasil uang legit, kerja online dibayar dolar terbukti, pendapatan paypal, penghasilan paypal, dibayar paypal, dibayar via paypal, gaji paypal, kerja dibayar paypal, aplikasi penghasil paypal, cara dapat paypal, paypal payout apps, earn paypal money, paypal earning apps Indonesia, pendapatan crypto, penghasilan crypto, dibayar crypto, dibayar bitcoin, kerja dibayar crypto, aplikasi penghasil crypto, crypto earning apps Indonesia, earn crypto from home, faucet crypto terbukti, USDT payout, BTC payout, kerja remote bayaran crypto, kerjaan tanpa modal, kerja tanpa modal, pekerjaan tanpa modal, bisnis tanpa modal online, kerjaan online tanpa modal, cara cari uang tanpa modal, kerja sampingan tanpa modal, side income tanpa modal, modal nol, no capital online job, work without capital, kerja remote tanpa modal, penghasilan tanpa modal Indonesia, aplikasi penghasil uang tanpa modal, freelance tanpa modal, modal 0, modal nol rupiah, kerjaan modal 0, kerja modal 0 rupiah, side income modal 0, bisnis modal 0, cara cuan modal 0, penghasilan modal 0, zero capital side hustle, zero capital online job" />
@@ -281,7 +283,10 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <!-- font CSS loads without blocking the first paint (same pattern as /about and /faq) -->
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" media="print" onload="this.media='all'" />
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" /></noscript>
 
   <style>
     /* ── LIGHT MODE ── */
@@ -501,6 +506,13 @@
       .nav-links { display: none; }
       .nav-more { display: none; }
       .nav-burger { display: flex; }
+      /* A live blur behind a sticky bar is repainted on every scroll frame, which is what makes
+         phones stutter. A near-opaque bar looks the same at this size and costs nothing. */
+      .nav-inner {
+        -webkit-backdrop-filter: none; backdrop-filter: none;
+        background: rgba(255,255,255,.98);
+      }
+      body.dark .nav-inner { background: rgba(13,30,53,.98); }
     }
 
     /* ═══ HERO ═══ */
@@ -587,6 +599,76 @@
     body.dark .how-num { color: var(--teal); }
     .how-title { font-weight: 700; font-size: .88rem; color: var(--text); }
     .how-desc { font-size: .79rem; color: var(--muted); margin-top: 3px; line-height: 1.5; }
+
+    /* ═══ PROMO BANNER (promo.js) ═══
+       Codiosity's latest works plus an ad slot. Fixed height, so nothing below jumps;
+       native scroll-snap for swiping, no library. */
+    .promo-wrap { max-width: 1280px; margin: 0 auto; padding: 1.75rem clamp(1.5rem,5vw,4rem) 1.5rem; }
+    .promo-track {
+      display: flex; overflow-x: auto;
+      scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain;
+      border: 1px solid var(--border); border-radius: 14px; background: var(--surface);
+    }
+    .promo-track::-webkit-scrollbar { display: none; }
+    .promo-slide {
+      flex: 0 0 100%; display: grid; grid-template-columns: 42% 1fr;
+      height: 170px; overflow: hidden; scroll-snap-align: start;
+      color: var(--text); text-decoration: none;
+    }
+    .promo-slide.is-plain { grid-template-columns: 1fr; background: var(--teal-dim); }
+    .promo-slide:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
+    .promo-image { display: block; width: 100%; height: 100%; object-fit: cover; background: var(--surface2); }
+    .promo-body {
+      display: flex; flex-direction: column; justify-content: center; gap: .25rem;
+      min-width: 0; padding: .75rem 1rem;
+    }
+    .promo-eyebrow {
+      font-size: .66rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+      color: var(--teal-d); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    body.dark .promo-eyebrow { color: var(--teal); }
+    .promo-title { font-size: 1.05rem; font-weight: 800; line-height: 1.25; letter-spacing: -.02em; color: var(--text); }
+    .promo-text {
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+      color: var(--muted); font-size: .8rem; line-height: 1.45;
+    }
+    .promo-cta { margin-top: .2rem; font-size: .8rem; font-weight: 700; color: var(--navy); }
+    .promo-slide:hover .promo-cta { text-decoration: underline; }
+    .promo-nav { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-top: .5rem; min-height: 32px; }
+    .promo-dots { display: flex; gap: 2px; }
+    /* 24px button, 8px visible dot: easy to tap without looking busy */
+    .promo-dot {
+      width: 24px; height: 24px; padding: 0; border: 0; background: transparent; cursor: pointer;
+      display: grid; place-items: center;
+    }
+    .promo-dot::before {
+      content: ''; width: 8px; height: 8px; border-radius: 99px;
+      background: var(--muted); opacity: .35;
+      transition: width .2s ease, background-color .2s ease, opacity .2s ease;
+    }
+    .promo-dot[aria-current="true"]::before { width: 20px; background: var(--teal); opacity: 1; }
+    .promo-dot:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; border-radius: 6px; }
+    /* "Traktir kopi" (Saweria): a small tinted pill, easy to spot, quieter than the card buttons */
+    .promo-donate {
+      display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
+      padding: 6px 14px; border-radius: 99px; white-space: nowrap;
+      background: var(--teal-dim); color: var(--teal-d);
+      font-size: .76rem; font-weight: 700; text-decoration: none;
+      transition: background-color .15s ease, color .15s ease;
+    }
+    body.dark .promo-donate { color: var(--teal); }
+    .promo-donate:hover { background: var(--teal); color: #fff; }
+    @media (min-width: 720px) {
+      .promo-slide { grid-template-columns: 330px 1fr; height: 210px; }
+      .promo-body { gap: .4rem; padding: 1.25rem 1.75rem; }
+      .promo-title { font-size: 1.4rem; }
+      .promo-text { font-size: .88rem; }
+    }
+    @media (max-width: 380px) { .promo-donate .promo-donate-long { display: none; } }
+    /* mouse users can pull the banner sideways too; snapping pauses while the mouse holds it */
+    @media (hover: hover) and (pointer: fine) { .promo-track { cursor: grab; } }
+    .promo-track.is-dragging { cursor: grabbing; scroll-snap-type: none; user-select: none; }
+    .promo-track.is-dragging .promo-slide { pointer-events: none; }
 
     /* ═══ FILTER BAR ═══ */
     .filter-wrap {
@@ -1052,6 +1134,48 @@
     </div>
   </div>
 </div>
+
+<!-- ═══ PROMO BANNER ═══
+     Codiosity's latest works + an ad slot. These slides are the fallback; promo.js swaps in the
+     newest works from /api/codiosity-works.php (which reads codiosity.com/feed.xml) when they differ. -->
+<section class="promo-wrap" aria-roledescription="carousel" aria-label="Codiosity highlights and ads">
+  <div class="promo-track">
+    <a class="promo-slide" data-work href="https://codiosity.com/en/about/insights/messy-business-game-toko-reparasi-luar-angkasa"
+       data-href-id="https://codiosity.com/about/insights/messy-business-game-toko-reparasi-luar-angkasa"
+       data-href-en="https://codiosity.com/en/about/insights/messy-business-game-toko-reparasi-luar-angkasa" target="_blank" rel="noopener">
+      <img class="promo-image" src="/assets/promo/messy-business-768.webp" srcset="/assets/promo/messy-business-768.webp 768w, /assets/promo/messy-business-1080.webp 1080w" sizes="(min-width: 720px) 330px, 42vw" alt="Messy Business banner" width="768" height="512" loading="lazy" decoding="async">
+      <span class="promo-body">
+        <span class="promo-eyebrow" data-i18n="promo-eyebrow">New from Codiosity</span>
+        <strong class="promo-title">Messy Business</strong>
+        <span class="promo-text" data-i18n="promo-messy-text">Spot genuine, fake or stolen items, haggle, repair them and sell them on. Coming to Google Play on 24 December 2026.</span>
+        <span class="promo-cta" data-i18n="promo-work-cta">Take a look →</span>
+      </span>
+    </a>
+    <a class="promo-slide" data-work href="https://codiosity.com/en/about/insights/esports-manager-simulasi-manajer-moba"
+       data-href-id="https://codiosity.com/about/insights/esports-manager-simulasi-manajer-moba"
+       data-href-en="https://codiosity.com/en/about/insights/esports-manager-simulasi-manajer-moba" target="_blank" rel="noopener">
+      <img class="promo-image" src="/assets/promo/esports-manager-768.webp" srcset="/assets/promo/esports-manager-768.webp 768w, /assets/promo/esports-manager-1080.webp 1080w" sizes="(min-width: 720px) 330px, 42vw" alt="Esports Manager banner" width="768" height="512" loading="lazy" decoding="async">
+      <span class="promo-body">
+        <span class="promo-eyebrow" data-i18n="promo-eyebrow">New from Codiosity</span>
+        <strong class="promo-title">Esports Manager</strong>
+        <span class="promo-text" data-i18n="promo-esports-text">Build your roster, set tactics and watch MOBA matches play out. Coming to Google Play on 20 December 2026.</span>
+        <span class="promo-cta" data-i18n="promo-work-cta">Take a look →</span>
+      </span>
+    </a>
+    <a class="promo-slide is-plain" href="https://codiosity.com/mulai-proyek" target="_blank" rel="noopener">
+      <span class="promo-body">
+        <span class="promo-eyebrow" data-i18n="promo-ad-eyebrow">Ad space</span>
+        <strong class="promo-title" data-i18n="promo-ad-title">Advertise your business here</strong>
+        <span class="promo-text" data-i18n="promo-ad-text">Reach visitors who are looking for remote work and extra income.</span>
+        <span class="promo-cta" data-i18n="promo-ad-cta">Contact us →</span>
+      </span>
+    </a>
+  </div>
+  <div class="promo-nav">
+    <div class="promo-dots"></div>
+    <a class="promo-donate" href="https://saweria.co/Axeswell" target="_blank" rel="noopener"><span aria-hidden="true">☕</span><span class="promo-donate-long" data-i18n="promo-donate-ask">Found this useful?</span><span data-i18n="promo-donate">Buy us a coffee</span></a>
+  </div>
+</section>
 
 <!-- ═══ FILTER BAR ═══ -->
 <div class="filter-wrap">
@@ -1622,6 +1746,9 @@
   <p style="margin-top:.75rem; font-size:.8rem;">
     A project by <a href="https://codiosity.com/" target="_blank" rel="noopener" style="color:var(--teal);text-decoration:none;font-weight:600;">Codiosity</a>
   </p>
+  <p style="margin-top:.85rem;">
+    <a class="promo-donate" href="https://saweria.co/Axeswell" target="_blank" rel="noopener"><span aria-hidden="true">☕</span><span data-i18n="footer-donate">Buy us a coffee on Saweria</span></a>
+  </p>
   <p style="margin-top:.5rem; opacity:.65; font-size:.73rem;" data-i18n="footer-sub">Crypto values are volatile. Earnings vary by usage and region. © 2025</p>
 </footer>
 
@@ -1745,13 +1872,17 @@
     }
   })();
 
+  /* ── storage that never throws (blocked storage must not stop the rest of this script) ── */
+  function storageGet(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }
+  function storageSet(k, v) { try { localStorage.setItem(k, v); } catch (_) { /* storage unavailable */ } }
+
   /* ── theme ── */
   function toggleTheme() {
     const dark = document.body.classList.toggle('dark');
     document.getElementById('themeToggle').textContent = dark ? '☀️' : '🌙';
-    localStorage.setItem('theme', dark ? 'dark' : 'light');
+    storageSet('theme', dark ? 'dark' : 'light');
   }
-  if (localStorage.getItem('theme') === 'dark') {
+  if (storageGet('theme') === 'dark') {
     document.body.classList.add('dark');
     document.getElementById('themeToggle').textContent = '☀️';
   }
@@ -1823,6 +1954,12 @@
       'halo-tag-receipts':'Receipts',
       'halo-cta':'Join Halo →',      'footer-main':'<strong>SpawnVault</strong> — All platforms personally tested and confirmed paying. Always free to join.',
       'footer-sub':'Crypto values are volatile. Earnings vary by usage and region. © 2025',
+      'promo-eyebrow':'New from Codiosity','promo-work-cta':'Take a look →',
+      'promo-messy-text':'Spot genuine, fake or stolen items, haggle, repair them and sell them on. Coming to Google Play on 24 December 2026.',
+      'promo-esports-text':'Build your roster, set tactics and watch MOBA matches play out. Coming to Google Play on 20 December 2026.',
+      'promo-ad-eyebrow':'Ad space','promo-ad-title':'Advertise your business here',
+      'promo-ad-text':'Reach visitors who are looking for remote work and extra income.','promo-ad-cta':'Contact us →',
+      'promo-donate-ask':'Found this useful?','promo-donate':'Buy us a coffee','footer-donate':'Buy us a coffee on Saweria',
     },
     id: {
       'hero-badge':'✦ Dicoba Sendiri — 100% Terbukti Bayar',
@@ -1889,13 +2026,19 @@
       'halo-tag-receipts':'Struk',
       'halo-cta':'Gabung Halo →',      'footer-main':'<strong>SpawnVault</strong> — Semua platform dicoba sendiri dan terbukti bayar. Selalu gratis untuk bergabung.',
       'footer-sub':'Nilai kripto fluktuatif. Penghasilan bervariasi tergantung penggunaan dan wilayah. © 2025',
+      'promo-eyebrow':'Karya baru Codiosity','promo-work-cta':'Lihat karyanya →',
+      'promo-messy-text':'Periksa barang asli, palsu, atau curian, tawar harga, perbaiki, lalu jual lagi. Rilis di Google Play 24 Desember 2026.',
+      'promo-esports-text':'Susun roster, atur taktik, dan tonton simulasi laga MOBA. Rilis di Google Play 20 Desember 2026.',
+      'promo-ad-eyebrow':'Slot iklan','promo-ad-title':'Pasang iklan usahamu di sini',
+      'promo-ad-text':'Tampil di depan pengunjung yang sedang mencari kerja remote dan penghasilan tambahan.','promo-ad-cta':'Hubungi kami →',
+      'promo-donate-ask':'Terbantu?','promo-donate':'Traktir kopi','footer-donate':'Traktir kopi lewat Saweria',
     }
   };
 
-  let currentLang = localStorage.getItem('lang') || 'en';
+  let currentLang = storageGet('lang') === 'id' ? 'id' : 'en';
   function applyLang(lang) {
     currentLang = lang;
-    localStorage.setItem('lang', lang);
+    storageSet('lang', lang);
     document.querySelectorAll('[data-i18n]').forEach(el => {
       const val = T[lang][el.dataset.i18n];
       if (val !== undefined) el.innerHTML = val;
@@ -1993,6 +2136,7 @@
   }
   updateFilterUI('all');
 </script>
-<script src="content.js?v=payment-proofs-1"></script>
+<script src="content.js?v=payment-proofs-2"></script>
+<script defer src="promo.js?v=1"></script>
 </body>
 </html>

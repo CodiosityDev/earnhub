@@ -184,6 +184,41 @@ test('CMS login, publishing, validation, conflicts, and password rotation', asyn
       assert.equal((await request('/.spawnvault-cms/config.json', null, false)).status, 404);
       assert.equal((await request('/scripts/setup-cms.php', null, false)).status, 404);
     });
+    await t.test('public content revalidates with an ETag and the banner answers from its private copy', async () => {
+      const get = (url, headers = {}) => new Promise((resolve, reject) => {
+        http.get(base + url, { headers: { Connection: 'close', ...headers }, agent: false }, response => {
+          let text = '';
+          response.setEncoding('utf8');
+          response.on('data', chunk => { text += chunk; });
+          response.on('end', () => resolve({ status: response.statusCode, headers: response.headers, text }));
+        }).on('error', reject);
+      });
+      const first = await get('/api/content.php');
+      assert.equal(first.status, 200);
+      assert.equal(first.headers['cache-control'], 'no-cache');
+      assert.match(first.headers.etag, /^"[a-f0-9]{32}"$/);
+      for (const tag of [first.headers.etag, 'W/' + first.headers.etag, '"other", ' + first.headers.etag]) {
+        const unchanged = await get('/api/content.php', { 'If-None-Match': tag });
+        assert.equal(unchanged.status, 304);
+        assert.equal(unchanged.text, '');
+      }
+      assert.equal((await get('/api/content.php', { 'If-None-Match': '"stale"' })).status, 200);
+
+      // A fresh private copy is served as is; codiosity.com is not contacted.
+      const cache = path.join(privateDirectory, 'codiosity-works.json');
+      const works = [{ name: 'Karya uji', href: { id: 'https://codiosity.com/about/insights/karya-uji', en: 'https://codiosity.com/en/about/insights/karya-uji' }, text: { id: 'Teks', en: 'Text' } }];
+      fs.writeFileSync(cache, JSON.stringify({ checked: Math.floor(Date.now() / 1000), works }));
+      const banner = await get('/api/codiosity-works.php');
+      assert.equal(banner.status, 200);
+      assert.equal(banner.headers['content-type'], 'application/json; charset=utf-8');
+      assert.deepEqual(JSON.parse(banner.text), { works });
+      fs.writeFileSync(cache, JSON.stringify({ checked: Math.floor(Date.now() / 1000), failed: true }));
+      const failed = await get('/api/codiosity-works.php');
+      assert.equal(failed.status, 503);
+      assert.deepEqual(JSON.parse(failed.text), { works: [] });
+      assert.equal((await request('/api/codiosity-works.php', {}, false)).status, 405);
+      fs.rmSync(cache);
+    });
     await t.test('successful login rotates the session and publishes persisted content', async () => {
       const oldCookie = cookie;
       assert.equal((await request('/admin/', { action: 'login', csrf: token, username: 'test_admin', password })).status, 303);
