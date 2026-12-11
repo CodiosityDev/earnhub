@@ -2,7 +2,7 @@
    Swipe on phones (native scroll-snap), drag with a mouse, dots on any screen. Turns by itself slowly,
    but stops for good once someone swipes or clicks, pauses while hovered, focused or off screen, and
    never moves for people who asked for reduced motion.
-   The slides in index.html are the fallback. /api/codiosity-works.php reads codiosity.com/feed.xml on
+   The slides in index.html are the fallback. /api/codiosity-works/ reads codiosity.com/feed.xml on
    the server; when the newest works differ from these slides, they are swapped in. */
 (() => {
   const root = document.querySelector('.promo-wrap');
@@ -200,7 +200,8 @@
 
   renderDots();
   applyLang();
-  fetch('/api/codiosity-works.php', { credentials: 'omit' })
+  // Folder address: Cloudflare blocks addresses that end in .php.
+  fetch('/api/codiosity-works/', { credentials: 'omit' })
     .then(response => (response.ok ? response.json() : null))
     .then(data => { if (data) useWorks(data.works); })
     .catch(() => { /* keep the slides already on the page */ });

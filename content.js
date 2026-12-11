@@ -44,12 +44,14 @@
         item.append(description);
       }
       const link = document.createElement('a');
-      link.href = proof.url;
+      // Saved photos keep their /api/proof-image.php address; open them through the folder address Cloudflare allows.
+      const address = proof.type === 'image' ? proof.url.replace('/api/proof-image.php?', '/api/proof-image/?') : proof.url;
+      link.href = address;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
       if (proof.type === 'image') {
         const image = document.createElement('img');
-        image.src = proof.url;
+        image.src = address;
         image.alt = title.textContent;
         image.loading = 'lazy';
         image.decoding = 'async';
@@ -246,7 +248,8 @@
 
   window.addEventListener('spawnvault:language', applyContent);
   async function loadContent() {
-    for (const url of ['api/content.php', 'data/content.default.json']) {
+    // Folder address: Cloudflare blocks addresses that end in .php.
+    for (const url of ['/api/content/', 'data/content.default.json']) {
       try {
         // no-cache: always ask the server, but an unchanged copy comes back as a body-less 304.
         const response = await fetch(url, { cache: 'no-cache', credentials: 'omit' });

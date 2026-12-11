@@ -46,7 +46,7 @@ Folder default untuk akun dan data adalah:
 
 ## Banner karya Codiosity dan Saweria
 
-Banner di atas Filter menampilkan dua karya terbaru Codiosity, slot "Pasang iklan", dan tombol Saweria "Traktir kopi". Kartu di `index.html` adalah cadangan statis. `promo.js` memanggil `/api/codiosity-works.php`, yang membaca `https://codiosity.com/feed.xml` di server (item dengan kategori pertama `Produk`; nama produk dari kategori kedua), teks Inggris dari `og:description` halaman `/en/...`, dan gambar banner produk dari `https://codiosity.com/work`. Hasilnya disimpan di folder CMS privat dan diperbarui paling cepat setiap 6 jam (30 menit setelah gagal). Kalau karyanya sama dengan kartu cadangan, halaman tidak berubah; kalau Codiosity menambah produk baru, kartu baru muncul otomatis tanpa deploy.
+Banner di atas Filter menampilkan dua karya terbaru Codiosity, slot "Pasang iklan", dan tombol Saweria "Traktir kopi". Kartu di `index.html` adalah cadangan statis. `promo.js` memanggil `/api/codiosity-works/`, yang membaca `https://codiosity.com/feed.xml` di server (item dengan kategori pertama `Produk`; nama produk dari kategori kedua), teks Inggris dari `og:description` halaman `/en/...`, dan gambar banner produk dari `https://codiosity.com/work`. Hasilnya disimpan di folder CMS privat dan diperbarui paling cepat setiap 6 jam (30 menit setelah gagal). Kalau karyanya sama dengan kartu cadangan, halaman tidak berubah; kalau Codiosity menambah produk baru, kartu baru muncul otomatis tanpa deploy.
 
 Endpoint hanya menghubungi `codiosity.com`, tanpa redirect, dengan batas waktu dan ukuran. Bila PHP, folder CMS, cURL/allow_url_fopen, atau SimpleXML tidak tersedia, endpoint menjawab 503 dan kartu cadangan tetap tampil. Untuk memperbarui kartu cadangan, ganti dua slide `data-work` di `index.html`, gambar di `assets/promo/`, dan teks `promo-*` di `index.html` serta `data/content.default.json`. Link slot iklan dan Saweria juga ada di `index.html`.
 
@@ -76,8 +76,9 @@ Kartu baru, perpindahan kategori, dan penghapusan diterapkan pada halaman publik
 
 ## Penyimpanan dan keamanan
 
-- `/api/content.php` hanya membaca konten publik. Data akun, hash password, dan sesi tidak masuk respons ini.
-- Foto asli disimpan di `proof-images/` dalam folder CMS privat. `/api/proof-image.php?file=...` melayani GET/HEAD hanya untuk nama file valid yang masih dirujuk bukti aktif. Nama unggahan tidak dipakai sebagai nama penyimpanan; jenis foto diperiksa dari isi file. Foto yang diganti atau dihapus dibersihkan setelah konten berhasil disimpan, kecuali masih dipakai bukti lain.
+- Cloudflare memblokir alamat yang berakhiran `.php`, jadi halaman publik memanggil alamat folder: `/api/content/`, `/api/codiosity-works/`, dan `/api/proof-image/?file=...`. Masing-masing hanya memuat file `.php` dengan nama yang sama di `api/`. URL foto tetap disimpan dalam bentuk `/api/proof-image.php?file=...`; `content.js` dan admin menampilkannya lewat alamat folder.
+- `/api/content/` hanya membaca konten publik. Data akun, hash password, dan sesi tidak masuk respons ini.
+- Foto asli disimpan di `proof-images/` dalam folder CMS privat. `/api/proof-image/?file=...` melayani GET/HEAD hanya untuk nama file valid yang masih dirujuk bukti aktif. Nama unggahan tidak dipakai sebagai nama penyimpanan; jenis foto diperiksa dari isi file. Foto yang diganti atau dihapus dibersihkan setelah konten berhasil disimpan, kecuali masih dipakai bukti lain.
 - Semua aksi penyimpanan memerlukan sesi login di server dan token CSRF. Cookie sesi memakai HttpOnly, SameSite Strict, dan Secure pada HTTPS. Sesi berakhir setelah satu jam tanpa aktivitas.
 - Password diverifikasi dengan `password_verify`; setup dan penggantian password memakai `password_hash(PASSWORD_DEFAULT)`. Lima kegagalan login dari satu alamat IP membatasi percobaan selama 15 menit, termasuk ketika cookie browser dihapus.
 - URL yang disimpan harus `https://`. Nama, kode, dan label ditampilkan sebagai teks; deskripsi dibatasi pada format yang didukung.
@@ -100,12 +101,15 @@ Perintah menghasilkan password baru dan membatalkan sesi dengan hash lama tanpa 
 ## Pemeriksaan
 
 ```bash
-node --test tests/cms.test.cjs
+node --test tests/cms.test.cjs tests/proofs-public.test.cjs
 php -l admin/cms.php
 php -l admin/index.php
 php -l api/content.php
 php -l api/proof-image.php
 php -l api/codiosity-works.php
+php -l api/content/index.php
+php -l api/codiosity-works/index.php
+php -l api/proof-image/index.php
 node --check content.js
 node --check promo.js
 ```

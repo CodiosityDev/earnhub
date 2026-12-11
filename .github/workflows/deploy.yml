@@ -55,6 +55,9 @@ jobs:
           php -l api/content.php
           php -l api/proof-image.php
           php -l api/codiosity-works.php
+          php -l api/content/index.php
+          php -l api/codiosity-works/index.php
+          php -l api/proof-image/index.php
           php -l scripts/setup-cms.php
           mkdir -p "$WEB_ROOT"
           # --delete-excluded also removes excluded files that older deploys left in the web root

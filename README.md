@@ -38,6 +38,7 @@ Setiap platform sudah:
 ├── app.js                  # JS: i18n, theme, filter, copy, nav, Lenis
 ├── promo.js                # Banner karya terbaru Codiosity + slot iklan + Saweria
 ├── api/codiosity-works.php # Membaca feed Codiosity di server (cache 6 jam) untuk banner
+├── api/<nama>/index.php    # Alamat folder untuk setiap endpoint (Cloudflare memblokir URL .php)
 ├── styles.css              # Styling
 ├── assets/                 # Logo & gambar
 ├── sitemap.xml             # SEO sitemap

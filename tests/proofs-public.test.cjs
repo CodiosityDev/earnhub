@@ -107,6 +107,8 @@ test('card Prove combines category and card evidence safely and follows edits an
   assert.equal(dialog.querySelector('.proof-source-link').rel, 'noopener noreferrer');
   const photo = dialog.querySelector('img');
   assert.equal(photo.loading, 'lazy');
+  assert.equal(photo.src, '/api/proof-image/?file=' + 'a'.repeat(32) + '.png', 'photos load through the folder address Cloudflare allows');
+  assert.equal(dialog.querySelector('.proof-image-link').href, photo.src);
   assert.equal(photo.alt, 'Judul <aman>');
   photo.listeners.error();
   assert.equal(dialog.querySelector('.proof-image-link').hidden, true);

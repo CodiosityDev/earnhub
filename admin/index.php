@@ -10,6 +10,8 @@ header('X-Robots-Tag: noindex, nofollow');
 header("Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
 
 function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
+// Saved photos keep their /api/proof-image.php address; show them through the folder address Cloudflare allows.
+function proofAddress(array $proof): string { return ($proof['type'] ?? '') === 'image' ? str_replace('/api/proof-image.php?', '/api/proof-image/?', (string) $proof['url']) : (string) $proof['url']; }
 function field(string $name, string $label, string $value, string $type = 'text', bool $required = true, int $maximum = 0): void
 {
     $submitted = $_POST[$name] ?? $value;
@@ -255,10 +257,10 @@ $csrf = $_SESSION['csrf'] ?? '';
       <?php foreach ($listedProofs as $proofId => $item): ?>
       <li class="proof-row">
         <?php if ($item['type'] === 'image'): ?>
-        <img class="proof-thumbnail" src="<?= e($item['url']) ?>" alt="<?= e($item['title']['id']) ?>" width="96" height="72" loading="lazy">
+        <img class="proof-thumbnail" src="<?= e(proofAddress($item)) ?>" alt="<?= e($item['title']['id']) ?>" width="96" height="72" loading="lazy">
         <?php endif ?>
         <div class="proof-summary">
-          <a class="proof-title" href="<?= e($item['url']) ?>" target="_blank" rel="noopener noreferrer"><?= e($item['title']['id']) ?></a>
+          <a class="proof-title" href="<?= e(proofAddress($item)) ?>" target="_blank" rel="noopener noreferrer"><?= e($item['title']['id']) ?></a>
           <p><?= $item['type'] === 'image' ? 'Foto' : 'Link' ?><?php if (($item['card'] ?? '') !== ''): ?> · Kartu: <?= e($cards[$item['card']]['name']['id'] ?? 'Kartu sudah dihapus') ?><?php endif ?><?php if (($item['section'] ?? '') !== ''): ?> · Kategori: <?= e(str_replace(' — ', ', ', $content['sections'][$item['section']] ?? 'Kategori tidak tersedia')) ?><?php endif ?></p>
         </div>
         <div class="proof-actions">
@@ -304,7 +306,7 @@ $csrf = $_SESSION['csrf'] ?? '';
         <input id="proof-image" type="file" name="proof_image" accept="image/jpeg,image/png,image/webp" aria-describedby="proof-image-help">
         <p id="proof-image-help" class="help">JPG, PNG, atau WebP, maksimal 2 MB. <?= $proofItem['type'] === 'image' ? 'Biarkan kosong untuk memakai foto saat ini.' : 'Pilih foto jika jenis bukti yang dipakai adalah Foto.' ?> Foto akan dapat dilihat pengunjung.</p>
         <?php if ($proofItem['type'] === 'image'): ?>
-        <figure class="proof-preview"><a href="<?= e($proofItem['url']) ?>" target="_blank" rel="noopener noreferrer"><img src="<?= e($proofItem['url']) ?>" alt="<?= e($proofItem['title']['id']) ?>" loading="lazy"></a><figcaption>Foto saat ini. Pilih file baru untuk menggantinya.</figcaption></figure>
+        <figure class="proof-preview"><a href="<?= e(proofAddress($proofItem)) ?>" target="_blank" rel="noopener noreferrer"><img src="<?= e(proofAddress($proofItem)) ?>" alt="<?= e($proofItem['title']['id']) ?>" loading="lazy"></a><figcaption>Foto saat ini. Pilih file baru untuk menggantinya.</figcaption></figure>
         <?php endif ?>
       </fieldset>
       <fieldset data-slop-allow="overstuffed-row"><legend>Tampilkan di</legend>

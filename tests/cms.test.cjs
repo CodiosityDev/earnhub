@@ -142,7 +142,7 @@ test('CMS login, publishing, validation, conflicts, and password rotation', asyn
     const directory = path.join(root, '.tmp', 'cms-design');
     fs.mkdirSync(directory, { recursive: true });
     const css = fs.readFileSync(path.join(root, 'admin', 'cms.css'), 'utf8');
-    const rendered = html.replace(/<link rel="stylesheet" href="cms\.css(?:\?[^"]*)?">/, '<style>' + css + '</style>').replace(/src="\/api\/proof-image\.php\?file=([a-f0-9]{32}\.(jpg|png|webp))"/g, (_, file, extension) => {
+    const rendered = html.replace(/<link rel="stylesheet" href="cms\.css(?:\?[^"]*)?">/, '<style>' + css + '</style>').replace(/src="\/api\/proof-image(?:\.php|\/)\?file=([a-f0-9]{32}\.(jpg|png|webp))"/g, (_, file, extension) => {
       const data = fs.readFileSync(path.join(privateDirectory, 'proof-images', file)).toString('base64');
       return 'src="data:image/' + (extension === 'jpg' ? 'jpeg' : extension) + ';base64,' + data + '"';
     });
@@ -203,6 +203,11 @@ test('CMS login, publishing, validation, conflicts, and password rotation', asyn
         assert.equal(unchanged.text, '');
       }
       assert.equal((await get('/api/content.php', { 'If-None-Match': '"stale"' })).status, 200);
+      // Cloudflare blocks addresses ending in .php, so pages call the folder address; it must be the same endpoint.
+      const folder = await get('/api/content/');
+      assert.equal(folder.status, 200);
+      assert.equal(folder.headers.etag, first.headers.etag);
+      assert.equal((await get('/api/content/', { 'If-None-Match': first.headers.etag })).status, 304);
 
       // A fresh private copy is served as is; codiosity.com is not contacted.
       const cache = path.join(privateDirectory, 'codiosity-works.json');
@@ -212,6 +217,7 @@ test('CMS login, publishing, validation, conflicts, and password rotation', asyn
       assert.equal(banner.status, 200);
       assert.equal(banner.headers['content-type'], 'application/json; charset=utf-8');
       assert.deepEqual(JSON.parse(banner.text), { works });
+      assert.deepEqual(JSON.parse((await get('/api/codiosity-works/')).text), { works });
       fs.writeFileSync(cache, JSON.stringify({ checked: Math.floor(Date.now() / 1000), failed: true }));
       const failed = await get('/api/codiosity-works.php');
       assert.equal(failed.status, 503);
@@ -332,7 +338,10 @@ test('CMS login, publishing, validation, conflicts, and password rotation', asyn
       const photo = content.paymentProofs[key];
       assert.match(photo.file, /^[a-f0-9]{32}\.png$/);
       assert.equal(photo.url, '/api/proof-image.php?file=' + photo.file);
-      capture('proof-image', (await request('/admin/?view=proof&proof_key=' + key)).text);
+      const proofPage = (await request('/admin/?view=proof&proof_key=' + key)).text;
+      capture('proof-image', proofPage);
+      assert.ok(proofPage.includes('src="/api/proof-image/?file=' + photo.file + '"'), 'the admin shows photos through the folder address');
+      assert.ok(!proofPage.includes('/api/proof-image.php?'), 'the admin avoids the .php address Cloudflare blocks');
       let image = await request(photo.url, null, false);
       assert.equal(image.status, 200);
       assert.match(image.headers.get('content-type'), /^image\/png/);
@@ -341,6 +350,10 @@ test('CMS login, publishing, validation, conflicts, and password rotation', asyn
       const head = await request(photo.url, null, false, null, 'HEAD');
       assert.equal(head.status, 200);
       assert.equal(head.data.length, 0);
+      const folderImage = await request('/api/proof-image/?file=' + photo.file, null, false);
+      assert.equal(folderImage.status, 200);
+      assert.deepEqual(folderImage.data, png);
+      assert.equal((await request('/api/proof-image/?file=..%2Fconfig.json', null, false)).status, 404);
       assert.equal((await request('/api/proof-image.php?file=..%2Fconfig.json', null, false)).status, 404);
       assert.equal((await request('/api/proof-image.php?file=' + 'f'.repeat(32) + '.png', null, false)).status, 404);
       assert.equal((await request(photo.url, {}, false)).status, 405);
