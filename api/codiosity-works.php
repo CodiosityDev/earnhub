@@ -90,6 +90,8 @@ function codiosityWorks(): array
         if (($categories[0] ?? '') !== 'Produk' || ($categories[1] ?? '') === '') continue;
         $name = codiosityText($categories[1], 60);
         if (stripos($name, 'spawnvault') !== false) continue; // this website itself
+        // A later post about the same work (a release note, say) must not show it twice.
+        if (in_array(mb_strtolower($name), array_map(static fn(array $work): string => mb_strtolower($work['name']), $works), true)) continue;
         if (!preg_match('~\Ahttps://codiosity\.com(/about/insights/[a-z0-9-]{1,150})\z~', trim((string) $item->link), $link)) continue;
         $work = [
             'name' => $name,

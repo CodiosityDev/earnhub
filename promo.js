@@ -3,7 +3,7 @@
    but stops for good once someone swipes or clicks, pauses while hovered, focused or off screen, and
    never moves for people who asked for reduced motion.
    The slides in index.html are the fallback. /api/codiosity-works/ reads codiosity.com/feed.xml on
-   the server; when the newest works differ from these slides, they are swapped in. */
+   the server; every work slide then takes its picture, text and link straight from Codiosity. */
 (() => {
   const root = document.querySelector('.promo-wrap');
   const track = root && root.querySelector('.promo-track');
@@ -149,8 +149,9 @@
     && /^https:\/\/codiosity\.com\/img\/r\/[a-z0-9-]+\.[a-f0-9]+-(?:768|1080)\.webp$/.test(value);
   const plainText = value => typeof value === 'string' && value.length <= 400;
 
-  function buildWork(template, work) {
-    const slide = template.cloneNode(true);
+  // Fills a slide with a work from the feed. The picture is loaded from codiosity.com, so a new banner
+  // there shows here too. Changing src keeps the old picture on screen until the new one has loaded.
+  function fillWork(slide, work) {
     slide.dataset.hrefId = work.href.id;
     slide.dataset.hrefEn = work.href.en;
     slide.dataset.textId = work.text.id;
@@ -176,25 +177,28 @@
       if (image) image.remove();
       slide.classList.add('is-plain');
     }
-    return slide;
   }
 
   function useWorks(works) {
     if (!Array.isArray(works)) return;
     const fresh = works.filter(work => work && typeof work.name === 'string' && work.name && work.name.length <= 80
       && codiosityUrl(work.href?.id) && codiosityUrl(work.href?.en)
-      && plainText(work.text?.id) && plainText(work.text?.en)).slice(0, 3);
+      && plainText(work.text?.id) && plainText(work.text?.en))
+      .filter((work, index, list) => list.findIndex(other => other.href.id === work.href.id) === index).slice(0, 3);
     const current = Array.from(track.querySelectorAll('[data-work]'));
     if (!fresh.length || !current.length) return;
-    if (current.map(slide => slide.dataset.hrefId).join('|') === fresh.map(work => work.href.id).join('|')) return;
-    // A work that is already on the page keeps its slide (local picture, curated text); only new ones are built.
+    const sameWorks = current.map(slide => slide.dataset.hrefId).join('|') === fresh.map(work => work.href.id).join('|');
+    // A work that is already on the page keeps its slide, so nothing moves; a new one is cloned from the first slide.
     const existing = new Map(current.map(slide => [slide.dataset.hrefId, slide]));
-    const built = fresh.map(work => existing.get(work.href.id) || buildWork(current[0], work));
-    current.forEach(slide => { if (!built.includes(slide)) slide.remove(); });
-    track.prepend(...built);
-    track.scrollLeft = 0;
-    active = 0;
-    renderDots();
+    const built = fresh.map(work => existing.get(work.href.id) || current[0].cloneNode(true));
+    built.forEach((slide, index) => fillWork(slide, fresh[index]));
+    if (!sameWorks) {
+      current.forEach(slide => { if (!built.includes(slide)) slide.remove(); });
+      track.prepend(...built);
+      track.scrollLeft = 0;
+      active = 0;
+      renderDots();
+    }
     applyLang();
   }
 
