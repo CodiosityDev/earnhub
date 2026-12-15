@@ -407,7 +407,7 @@ test('CMS login, publishing, validation, conflicts, and password rotation', asyn
       assert.ok(!/name="payouts\[\]"[^>]* checked/.test(response.text));
     });
     await t.test('each category card has an independent description', async () => {
-      for (const id of ['platform-9', 'platform-19']) {
+      for (const id of ['platform-11', 'platform-19']) {
         const content = JSON.parse((await request('/api/content.php', null, false)).text);
         const card = content.cards[id];
         const page = await request('/admin/?key=' + id);
@@ -426,10 +426,51 @@ test('CMS login, publishing, validation, conflicts, and password rotation', asyn
       const content = JSON.parse((await request('/api/content.php', null, false)).text);
       const keys = Object.values(content.cards).map(card => card.description);
       assert.equal(new Set(keys).size, keys.length);
-      for (const id of ['platform-9', 'platform-19']) {
+      for (const id of ['platform-11', 'platform-19']) {
         assert.equal(content.translations.id[content.cards[id].description], 'Deskripsi ' + id);
         assert.equal(content.translations.en[content.cards[id].description], 'Description ' + id);
       }
+    });
+    await t.test('Top Picks selects existing cards without moving categories and preserves an empty selection', async () => {
+      const page = await request('/admin/?view=top-picks');
+      capture('top-picks', page.text);
+      assert.match(page.text, /name="action" value="save-top-picks"/);
+      assert.match(page.text, /name="topPicks\[\]" value="platform-11"/);
+      const original = JSON.parse((await request('/api/content.php', null, false)).text);
+      const fields = { action: 'save-top-picks', csrf: token, revision: revision(page.text), topPicks: ['platform-1', 'platform-11', 'platform-11'] };
+      assert.equal((await request('/admin/?view=top-picks', { ...fields, topPicks: ['missing'] })).status, 422);
+      assert.equal((await request('/admin/?view=top-picks', fields)).status, 303);
+      const selected = JSON.parse((await request('/api/content.php', null, false)).text);
+      assert.deepEqual(selected.topPicks, ['platform-1', 'platform-11']);
+      assert.deepEqual(selected.cards, original.cards);
+      const edit = await request('/admin/?key=platform-11');
+      assert.ok(!/<option value="top-picks"/.test(edit.text));
+      const picker = await request('/admin/?view=top-picks');
+      assert.equal((await request('/admin/?view=top-picks', { action: 'save-top-picks', csrf: token, revision: revision(picker.text) })).status, 303);
+      for (let read = 0; read < 2; read++) {
+        assert.deepEqual(JSON.parse((await request('/api/content.php', null, false)).text).topPicks, []);
+      }
+    });
+    await t.test('payment suggestions allow custom text and retain it after another field fails validation', async () => {
+      const page = await request('/admin/?key=platform-1');
+      assert.match(page.text, /list="payout-suggestions"/);
+      assert.match(page.text, /<datalist id="payout-suggestions">/);
+      assert.match(page.text, /<option value="PayPal">/);
+      assert.match(page.text, /Pembayaran yang tampil di kartu/);
+      const card = JSON.parse((await request('/api/content.php', null, false)).text).cards['platform-1'];
+      const fields = {
+        action: 'save-card', key: 'platform-1', section: card.section, csrf: token, revision: revision(page.text),
+        name_id: card.name.id, name_en: card.name.en, description_id: 'Deskripsi', description_en: 'Description',
+        payout: 'Wise / Transfer bank', code: '', effort: 'low', payouts: ['idr'],
+        link_url_0: 'https://example.com/payments', link_label_0_id: 'Daftar', link_label_0_en: 'Join',
+      };
+      const invalid = await request('/admin/?key=platform-1', { ...fields, link_url_0: 'invalid' });
+      assert.equal(invalid.status, 422);
+      assert.match(invalid.text, /value="Wise \/ Transfer bank"/);
+      assert.equal((await request('/admin/?key=platform-1', fields)).status, 303);
+      const updated = JSON.parse((await request('/api/content.php', null, false)).text).cards['platform-1'];
+      assert.equal(updated.payout, 'Wise / Transfer bank');
+      assert.equal(updated.payouts, 'idr');
     });
     await t.test('cards can be created, moved, confirmed for deletion, and kept deleted', async () => {
       const add = await request('/admin/?view=new');
@@ -449,7 +490,7 @@ test('CMS login, publishing, validation, conflicts, and password rotation', asyn
       assert.equal(created.status, 303, created.text);
       assert.equal(created.headers.get('location'), './?key=' + id);
       let content = JSON.parse((await request('/api/content.php', null, false)).text);
-      assert.equal(Object.keys(content.cards).length, 33);
+      assert.equal(Object.keys(content.cards).length, 28);
       assert.equal(content.cards[id].section, 'games');
       assert.equal(content.translations.id[content.cards[id].description], 'Deskripsi baru');
       const cardProofKey = 'proof-eeeeeeeeeeeeeeee';
@@ -463,7 +504,7 @@ test('CMS login, publishing, validation, conflicts, and password rotation', asyn
       assert.equal((await request('/admin/?key=' + id, { ...fields, action: 'save-card', section: 'ai-trainer', revision: revision(edit.text) })).status, 303);
       content = JSON.parse((await request('/api/content.php', null, false)).text);
       assert.equal(content.cards[id].section, 'ai-trainer');
-      assert.equal(Object.keys(content.cards).length, 33);
+      assert.equal(Object.keys(content.cards).length, 28);
       const confirm = await request('/admin/?view=delete&key=' + id);
       capture('delete-card', confirm.text);
       const persisted = fs.readFileSync(path.join(privateDirectory, 'content.json'), 'utf8');
@@ -567,6 +608,49 @@ test('published HTML, translations, and CMS records stay aligned', () => {
   }
 });
 
+test('public filters count selected cards once and follow their origin category', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const start = html.lastIndexOf('  function updateFilterUI(filter)');
+  const script = html.slice(start, html.indexOf('</script>', start));
+  const classes = initial => {
+    const values = new Set(initial || []);
+    return { contains: value => values.has(value), add: value => values.add(value), remove: value => values.delete(value), toggle: (value, force) => force ? values.add(value) : values.delete(value) };
+  };
+  const sections = ['ai-trainer', 'top-picks', 'games'].map(id => ({ id, classList: classes() }));
+  const cards = [
+    { dataset: { cmsCard: 'alpha', effort: 'medium', payout: 'project' }, section: sections[0] },
+    { dataset: { cmsPick: 'alpha', category: 'ai-trainer', effort: 'medium', payout: 'project' }, section: sections[1] },
+    { dataset: { cmsCard: 'beta', effort: 'low', payout: 'paypal' }, section: sections[2] },
+  ];
+  cards.forEach(card => { card.classList = classes(); card.closest = () => card.section; });
+  sections.forEach(section => { section.querySelector = selector => selector === '.cards' ? {} : cards.find(card => card.section === section && !card.classList.contains('hidden')); });
+  const reset = { classList: classes(['filter-btn']), setAttribute() {} };
+  const button = { classList: classes(['filter-btn']), setAttribute() {} };
+  const paymentButton = { classList: classes(['filter-btn']), setAttribute() {} };
+  const count = { classList: classes() };
+  const empty = {};
+  const document = {
+    getElementById: id => ({ filterAll: reset, filterCount: count, 'cms-empty': empty })[id],
+    querySelector: () => cards.find(card => !card.classList.contains('hidden')),
+    querySelectorAll: selector => ({ '.card': cards, '.card:not(.hidden)': cards.filter(card => !card.classList.contains('hidden')), '.filter-btn': [reset, button, paymentButton], section: sections })[selector],
+  };
+  const context = { document, currentLang: 'en' };
+  vm.runInNewContext(script, context);
+  assert.equal(count.textContent, '2 items');
+  context.setFilter(button, 'cat-ai-trainer');
+  assert.equal(cards[0].classList.contains('hidden'), false);
+  assert.equal(cards[1].classList.contains('hidden'), false);
+  assert.equal(cards[2].classList.contains('hidden'), true);
+  assert.equal(count.textContent, '1 of 2');
+  assert.equal(sections[1].classList.contains('section-empty'), false);
+  context.setFilter(paymentButton, 'paypal');
+  assert.equal(cards[1].classList.contains('hidden'), true);
+  assert.equal(cards[2].classList.contains('hidden'), false);
+  assert.equal(count.textContent, '1 of 2');
+  context.setFilter(reset, 'all');
+  assert.equal(count.textContent, '2 items');
+});
+
 test('public rendering adds, moves, and removes cards without duplicates across languages', async () => {
   class Element {
     constructor(tag = 'div', className = '') {
@@ -612,6 +696,7 @@ test('public rendering adds, moves, and removes cards without duplicates across 
       return descendants.filter(node => {
         if (selector === '*') return !node.tagName.startsWith('#');
         if (selector === '[data-cms-card]') return node.dataset.cmsCard !== undefined;
+        if (selector === '[data-cms-pick]') return node.dataset.cmsPick !== undefined;
         if (selector === '[data-i18n]') return node.dataset.i18n !== undefined;
         if (selector.startsWith('.')) return selector.slice(1).split('.').every(value => node.classList.contains(value));
         return node.tagName === selector.toUpperCase();
@@ -620,7 +705,7 @@ test('public rendering adds, moves, and removes cards without duplicates across 
   }
   const rootElement = new Element('body');
   const sections = {};
-  for (const id of ['ai-trainer', 'games']) {
+  for (const id of ['ai-trainer', 'games', 'top-picks']) {
     const section = new Element('section');
     section.id = id;
     const cards = new Element('div', 'cards');
@@ -639,6 +724,7 @@ test('public rendering adds, moves, and removes cards without duplicates across 
   const filter = new Element('button');
   let copied = '', filtered;
   const content = {
+    topPicks: ['existing'],
     translations: {
       id: { 'effort-low': 'Usaha Rendah', 'existing-desc': 'Deskripsi lama', 'new-desc': 'Deskripsi baru' },
       en: { 'effort-low': 'Low Effort', 'existing-desc': 'Existing description', 'new-desc': 'New description' },
@@ -669,6 +755,10 @@ test('public rendering adds, moves, and removes cards without duplicates across 
   assert.equal(existing.parentElement, sections['ai-trainer'].querySelector('.cards'));
   assert.ok(existing.querySelector('.card-body'));
   assert.equal(existing.querySelector('.card-name').textContent, 'Platform uji');
+  const pick = rootElement.querySelectorAll('[data-cms-pick]')[0];
+  assert.equal(pick.parentElement, sections['top-picks'].querySelector('.cards'));
+  assert.equal(pick.dataset.category, 'ai-trainer');
+  assert.equal(pick.querySelector('.card-name').textContent, 'Platform uji');
   assert.equal(existing.querySelector('.tag.effort').textContent, 'Usaha Rendah');
   const added = rootElement.querySelectorAll('[data-cms-card]').find(element => element.dataset.cmsCard === 'new');
   assert.equal(added.parentElement, sections.games.querySelector('.cards'));
@@ -685,4 +775,21 @@ test('public rendering adds, moves, and removes cards without duplicates across 
   assert.equal(added.querySelector('.card-desc').textContent, 'New description');
   assert.equal(added.querySelector('.tag.effort').textContent, 'Low Effort');
   assert.equal(added.querySelector('.card-links a').textContent, 'Visit');
+  assert.equal(rootElement.querySelectorAll('[data-cms-pick]').length, 1);
+  assert.equal(pick.querySelector('.card-name').textContent, 'Test platform');
+  content.cards.existing.payout = 'Wise / Transfer bank';
+  content.cards.existing.section = 'games';
+  listeners['spawnvault:language']();
+  assert.equal(existing.querySelector('.card-payout').textContent, 'Wise / Transfer bank');
+  assert.equal(pick.querySelector('.card-payout').textContent, 'Wise / Transfer bank');
+  assert.equal(pick.dataset.category, 'games');
+  content.topPicks = [];
+  listeners['spawnvault:language']();
+  assert.equal(rootElement.querySelectorAll('[data-cms-pick]').length, 0);
+  assert.equal(rootElement.querySelectorAll('[data-cms-card]').length, 2);
+  content.topPicks = ['existing'];
+  delete content.cards.existing;
+  listeners['spawnvault:language']();
+  assert.equal(rootElement.querySelectorAll('[data-cms-pick]').length, 0);
+  assert.equal(rootElement.querySelectorAll('[data-cms-card]').length, 1);
 });

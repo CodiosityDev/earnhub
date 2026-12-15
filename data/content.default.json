@@ -12,7 +12,6 @@
   },
   "sections": {
     "ai-trainer": "AI Trainer — Remote Work",
-    "top-picks": "Top Picks — Best to Start With",
     "skill-based": "Skill-Based Work",
     "passive": "Passive Income",
     "invest": "Investment",
@@ -102,111 +101,6 @@
           "label": {
             "id": "Apply on SME Careers →",
             "en": "Apply on SME Careers →"
-          }
-        }
-      ]
-    },
-    "platform-5": {
-      "section": "top-picks",
-      "name": {
-        "id": "HoneyGain",
-        "en": "HoneyGain"
-      },
-      "description": "card5-desc",
-      "payout": "PayPal",
-      "effort": "very-low",
-      "payouts": "paypal",
-      "code": "FOREVC45FE",
-      "links": [
-        {
-          "url": "https://join.honeygain.com/FOREVC45FE",
-          "label": {
-            "id": "Join HoneyGain →",
-            "en": "Join HoneyGain →"
-          }
-        }
-      ]
-    },
-    "platform-6": {
-      "section": "top-picks",
-      "name": {
-        "id": "Pawns App",
-        "en": "Pawns App"
-      },
-      "description": "card6-desc",
-      "payout": "PayPal",
-      "effort": "very-low",
-      "payouts": "paypal",
-      "code": "7725819",
-      "links": [
-        {
-          "url": "https://pawns.app/?r=7725819",
-          "label": {
-            "id": "Join Pawns App →",
-            "en": "Join Pawns App →"
-          }
-        }
-      ]
-    },
-    "platform-7": {
-      "section": "top-picks",
-      "name": {
-        "id": "ShopBack",
-        "en": "ShopBack"
-      },
-      "description": "card8-desc",
-      "payout": "Cashback (IDR)",
-      "effort": "very-low",
-      "payouts": "idr",
-      "code": "DLa9G5",
-      "links": [
-        {
-          "url": "https://app.shopback.com/VFTpTuSx31b",
-          "label": {
-            "id": "Join ShopBack →",
-            "en": "Join ShopBack →"
-          }
-        }
-      ]
-    },
-    "platform-8": {
-      "section": "top-picks",
-      "name": {
-        "id": "Merge Cats",
-        "en": "Merge Cats"
-      },
-      "description": "card9-desc",
-      "payout": "OVO / Dana",
-      "effort": "low",
-      "payouts": "idr",
-      "code": "3xo967",
-      "links": [
-        {
-          "url": "https://dosr1htjv377z.cloudfront.net/invite.id.html?code=3xo967",
-          "label": {
-            "id": "Play Merge Cats →",
-            "en": "Play Merge Cats →"
-          }
-        }
-      ]
-    },
-    "platform-9": {
-      "section": "top-picks",
-      "name": {
-        "id": "Halo: Upload Struk",
-        "en": "Halo: Snap Receipts"
-      },
-      "description": "halo-desc",
-      "payout": "PayPal",
-      "effort": "low",
-      "payouts": "paypal",
-      "code": "EC33CA1D",
-      "links": [
-        {
-          "url": "https://halo-mini.humanlabs.world/r/EC33CA1D",
-          "label": {
-            "id": "Gabung Halo →",
-            "en": "Join Halo →"
           }
         }
       ]
@@ -959,5 +853,12 @@
       "promo-donate": "Traktir kopi",
       "footer-donate": "Traktir kopi lewat Saweria"
     }
-  }
+  },
+  "topPicks": [
+    "platform-11",
+    "platform-12",
+    "platform-13",
+    "platform-17",
+    "platform-19"
+  ]
 }

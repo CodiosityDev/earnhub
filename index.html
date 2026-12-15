@@ -1332,7 +1332,7 @@
     </div>
     <div class="cards">
 
-      <div class="card star-card" data-cms-card="platform-5" data-effort="very-low" data-payout="paypal">
+      <div class="card star-card" data-cms-pick="platform-11" data-category="passive" data-effort="very-low" data-payout="paypal">
         <div class="card-badge-label" data-i18n="badge-top-pick">⭐ Top Pick</div>
         <div class="card-top">
           <div class="card-name">HoneyGain</div>
@@ -1349,7 +1349,7 @@
         </div>
       </div>
 
-      <div class="card star-card" data-cms-card="platform-6" data-effort="very-low" data-payout="paypal">
+      <div class="card star-card" data-cms-pick="platform-12" data-category="passive" data-effort="very-low" data-payout="paypal">
         <div class="card-badge-label" data-i18n="badge-top-pick">⭐ Top Pick</div>
         <div class="card-top">
           <div class="card-name">Pawns App</div>
@@ -1367,7 +1367,7 @@
         </div>
       </div>
 
-      <div class="card star-card" data-cms-card="platform-7" data-effort="very-low" data-payout="idr">
+      <div class="card star-card" data-cms-pick="platform-13" data-category="passive" data-effort="very-low" data-payout="idr">
         <div class="card-badge-label" data-i18n="badge-top-pick">⭐ Top Pick</div>
         <div class="card-top">
           <div class="card-name">ShopBack</div>
@@ -1384,7 +1384,7 @@
         </div>
       </div>
 
-      <div class="card fast-card" data-cms-card="platform-8" data-effort="low" data-payout="idr">
+      <div class="card fast-card" data-cms-pick="platform-17" data-category="games" data-effort="low" data-payout="idr">
         <div class="card-badge-label fast-label" data-i18n="badge-fast-cash">⚡ Fast Cash</div>
         <div class="card-top">
           <div class="card-name">Merge Cats</div>
@@ -1402,7 +1402,7 @@
         </div>
       </div>
 
-      <div class="card" data-cms-card="platform-9" data-effort="low" data-payout="paypal">
+      <div class="card" data-cms-pick="platform-19" data-category="games" data-effort="low" data-payout="paypal">
         <div class="card-top"><div class="card-name" data-i18n="halo-name">Halo: Snap Receipts</div><span class="card-payout">PayPal</span></div>
         <div class="card-desc" data-i18n="halo-desc">Play mini games inside the Halo app, collect rewards, then cash out to PayPal.</div>
         <div class="card-meta"><span class="tag effort" data-i18n="halo-effort">Low Effort</span><span class="tag">Mini Game</span><span class="tag" data-i18n="halo-tag-receipts">Receipts</span></div>
@@ -2078,8 +2078,9 @@
       reset.setAttribute('aria-pressed', filtered ? 'false' : 'true');
     }
     if (count) {
-      const total = document.querySelectorAll('.card').length;
-      const visible = document.querySelectorAll('.card:not(.hidden)').length;
+      const countCards = selector => new Set(Array.from(document.querySelectorAll(selector), card => card.dataset.cmsCard || card.dataset.cmsPick || card)).size;
+      const total = countCards('.card');
+      const visible = countCards('.card:not(.hidden)');
       const lang = (typeof currentLang !== 'undefined' ? currentLang : 'en');
       count.textContent = filtered
         ? (lang === 'id' ? `${visible} dari ${total}` : `${visible} of ${total}`)
@@ -2108,7 +2109,7 @@
       let show = false;
       if (filter.startsWith('cat-')) {
         const sectionId = filter.slice(4);
-        show = card.closest('section')?.id === sectionId;
+        show = (card.dataset.category || card.closest('section')?.id) === sectionId;
       } else {
         if (filter === 'very-low' && effort === 'very-low') show = true;
         if (filter === 'low' && (effort === 'low' || effort === 'very-low')) show = true;
@@ -2136,7 +2137,7 @@
   }
   updateFilterUI('all');
 </script>
-<script src="content.js?v=payment-proofs-3"></script>
+<script src="content.js?v=cms-picks-payment-1"></script>
 <script defer src="promo.js?v=3"></script>
 </body>
 </html>

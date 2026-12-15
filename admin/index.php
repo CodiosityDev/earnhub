@@ -108,6 +108,7 @@ try {
             default => 'Perubahan tersimpan. Muat ulang website untuk melihat hasilnya.',
         };
         $destination = match ($action) {
+            'save-top-picks' => '?view=top-picks',
             'save-proof' => '?view=proof',
             'save-payment-proof' => '?view=proof&proof_key=' . rawurlencode(cmsField($_POST, 'key')),
             'delete-payment-proof' => '?view=proof',
@@ -137,7 +138,7 @@ try {
 $flash = $_SESSION['flash'] ?? '';
 unset($_SESSION['flash']);
 $view = is_string($_GET['view'] ?? null) ? $_GET['view'] : 'platforms';
-if (!in_array($view, ['platforms', 'new', 'delete', 'proof', 'delete-proof', 'texts', 'password'], true)) $view = 'platforms';
+if (!in_array($view, ['platforms', 'new', 'delete', 'top-picks', 'proof', 'delete-proof', 'texts', 'password'], true)) $view = 'platforms';
 $key = is_string($_GET['key'] ?? null) ? $_GET['key'] : '';
 $csrf = $_SESSION['csrf'] ?? '';
 ?>
@@ -148,7 +149,7 @@ $csrf = $_SESSION['csrf'] ?? '';
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <title>CMS · SpawnVault</title>
-  <link rel="stylesheet" href="cms.css?v=payment-proofs-1">
+  <link rel="stylesheet" href="cms.css?v=cms-picks-payment-1">
 </head>
 <body>
 <header class="topbar">
@@ -177,6 +178,9 @@ $csrf = $_SESSION['csrf'] ?? '';
 </main>
 <?php else:
     $cards = $content['cards'];
+    $platformSections = $content['sections'];
+    if (array_filter($cards, fn ($item) => ($item['section'] ?? '') === '')) $platformSections[''] = 'Kategori belum dipilih';
+    $proofSections = $content['sections'] + ['top-picks' => 'Kartu pilihan di Top Picks'];
     $proofs = $content['paymentProofs'] ?? [];
     $proofKey = is_string($_GET['proof_key'] ?? null) ? $_GET['proof_key'] : '';
     $proofCard = is_string($_GET['card'] ?? null) && isset($cards[$_GET['card']]) ? $_GET['card'] : '';
@@ -204,7 +208,7 @@ $csrf = $_SESSION['csrf'] ?? '';
 ?>
 <a class="skip" href="#editor">Lewati ke editor</a>
 <nav class="tabs" aria-label="Bagian CMS">
-  <?php foreach (['platforms' => 'Platform', 'proof' => 'Bukti pembayaran', 'texts' => 'Teks halaman', 'password' => 'Ganti password'] as $tab => $label): ?>
+  <?php foreach (['platforms' => 'Platform', 'top-picks' => 'Top Picks', 'proof' => 'Bukti pembayaran', 'texts' => 'Teks halaman', 'password' => 'Ganti password'] as $tab => $label): ?>
   <a href="?view=<?= e($tab) ?>" <?= ($view === $tab || ($tab === 'platforms' && $cardView) || ($tab === 'proof' && $view === 'delete-proof')) ? 'aria-current="page"' : '' ?>><?= e($label) ?></a>
   <?php endforeach ?>
 </nav>
@@ -214,7 +218,7 @@ $csrf = $_SESSION['csrf'] ?? '';
     <h2>Platform</h2>
     <p><?= count($cards) ?> kartu di website</p>
     <a class="button secondary add-card" href="?view=new">Tambah kartu</a>
-    <?php foreach ($content['sections'] as $sectionId => $sectionName): ?>
+    <?php foreach ($platformSections as $sectionId => $sectionName): ?>
     <details <?= ($cards[$key]['section'] ?? '') === $sectionId ? 'open' : '' ?>>
       <summary><?= e($sectionName) ?></summary>
       <?php foreach ($cards as $id => $item): if ($item['section'] !== $sectionId) continue; ?>
@@ -248,7 +252,7 @@ $csrf = $_SESSION['csrf'] ?? '';
       <?php if ($proofCard !== ''): ?><a href="?view=proof">Lihat semua bukti</a><?php endif ?>
     </div>
     <?php
-      $listedProofs = $proofCard === '' ? $proofs : array_filter($proofs, fn (array $item): bool => ($item['card'] ?? '') === $proofCard || ($item['section'] ?? '') === $cards[$proofCard]['section']);
+      $listedProofs = $proofCard === '' ? $proofs : array_filter($proofs, fn (array $item): bool => ($item['card'] ?? '') === $proofCard || (($item['section'] ?? '') !== '' && ($item['section'] ?? '') === $cards[$proofCard]['section']) || (($item['section'] ?? '') === 'top-picks' && in_array($proofCard, $content['topPicks'], true)));
       if (!$listedProofs):
     ?>
     <p class="proof-empty">Belum ada bukti pembayaran<?= $proofCard !== '' ? ' untuk kartu ini' : '' ?>. Pilih Tambah bukti untuk memasang foto atau link pertama.</p>
@@ -261,7 +265,7 @@ $csrf = $_SESSION['csrf'] ?? '';
         <?php endif ?>
         <div class="proof-summary">
           <a class="proof-title" href="<?= e(proofAddress($item)) ?>" target="_blank" rel="noopener noreferrer"><?= e($item['title']['id']) ?></a>
-          <p><?= $item['type'] === 'image' ? 'Foto' : 'Link' ?><?php if (($item['card'] ?? '') !== ''): ?> · Kartu: <?= e($cards[$item['card']]['name']['id'] ?? 'Kartu sudah dihapus') ?><?php endif ?><?php if (($item['section'] ?? '') !== ''): ?> · Kategori: <?= e(str_replace(' — ', ', ', $content['sections'][$item['section']] ?? 'Kategori tidak tersedia')) ?><?php endif ?></p>
+          <p><?= $item['type'] === 'image' ? 'Foto' : 'Link' ?><?php if (($item['card'] ?? '') !== ''): ?> · Kartu: <?= e($cards[$item['card']]['name']['id'] ?? 'Kartu sudah dihapus') ?><?php endif ?><?php if (($item['section'] ?? '') !== ''): ?> · Kategori/pilihan: <?= e(str_replace(' — ', ', ', $proofSections[$item['section']] ?? 'Kategori tidak tersedia')) ?><?php endif ?></p>
         </div>
         <div class="proof-actions">
           <a href="?view=proof&amp;proof_key=<?= e($proofId) ?>" aria-label="<?= e('Edit bukti ' . $item['title']['id']) ?>">Edit</a>
@@ -279,7 +283,39 @@ $csrf = $_SESSION['csrf'] ?? '';
       <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
       <input type="hidden" name="revision" value="<?= e(cmsRevision($content)) ?>">
       <input type="hidden" name="key" value="<?= e($proofEditing || $view === 'delete-proof' ? $proofKey : $key) ?>">
-      <?php if ($view === 'proof'): ?>
+      <?php if ($view === 'top-picks'):
+          $pickRetry = $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save-top-picks';
+          $selectedPicks = $pickRetry ? (is_array($_POST['topPicks'] ?? null) ? $_POST['topPicks'] : []) : ($content['topPicks'] ?? []);
+      ?>
+      <input type="hidden" name="action" value="save-top-picks">
+      <h1>Pilih Top Picks</h1>
+      <p>Centang platform yang ingin ditampilkan di Top Picks. Kartu tetap berada di kategori asal. Nama, deskripsi, pembayaran, dan link mengikuti kartu yang sama.</p>
+      <div class="pick-list">
+        <?php foreach ($platformSections as $sectionId => $sectionName): ?>
+        <fieldset><legend><?= e($sectionName) ?></legend>
+          <?php foreach ($cards as $cardId => $item): if ($item['section'] !== $sectionId) continue; ?>
+          <label><input type="checkbox" name="topPicks[]" value="<?= e($cardId) ?>" <?= in_array($cardId, $selectedPicks, true) ? 'checked' : '' ?>><?= e($item['name']['id']) ?></label>
+          <?php endforeach ?>
+        </fieldset>
+        <?php endforeach ?>
+      </div>
+      <?php if (!$cards): ?><p class="help">Tambahkan kartu platform terlebih dahulu.</p><?php endif ?>
+      <p class="help">Kosongkan semua pilihan untuk menyembunyikan bagian Top Picks.</p>
+      <?php if (!empty($content['legacyTopPickCards'])): ?>
+      <details>
+        <summary>Lihat isian Top Picks lama</summary>
+        <p class="help">Isian lama yang berbeda sudah digabung jika isian kartu asal belum diedit. Jika keduanya pernah diedit, isian kartu asal dipakai. Salinan lama di bawah tetap tersedia untuk ditinjau dan disalin melalui editor Platform.</p>
+        <?php foreach ($content['legacyTopPickCards'] as $oldCard): ?>
+        <h2><?= e($oldCard['name']['id']) ?></h2>
+        <p>Pembayaran: <?= e($oldCard['payout']) ?><br>Kode referral: <?= e($oldCard['code'] ?: 'Tidak ada') ?></p>
+        <?php foreach (['id' => 'Indonesia', 'en' => 'English'] as $lang => $label): ?>
+        <p><strong><?= e($label) ?>:</strong> <?= e($content['translations'][$lang][$oldCard['description']] ?? '') ?></p>
+        <?php endforeach ?>
+        <?php foreach ($oldCard['links'] as $oldLink): ?><p><?= e($oldLink['label']['id']) ?>: <?= e($oldLink['url']) ?></p><?php endforeach ?>
+        <?php endforeach ?>
+      </details>
+      <?php endif ?>
+      <?php elseif ($view === 'proof'): ?>
       <?php
           $proofRetry = $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save-payment-proof';
           $selectedType = $proofRetry && is_string($_POST['type'] ?? null) ? $_POST['type'] : $proofItem['type'];
@@ -316,7 +352,7 @@ $csrf = $_SESSION['csrf'] ?? '';
             <label for="proof-card">Kartu</label>
             <select id="proof-card" name="card">
               <option value="">Tidak dipasang ke kartu tertentu</option>
-              <?php foreach ($content['sections'] as $sectionId => $sectionName): ?>
+              <?php foreach ($platformSections as $sectionId => $sectionName): ?>
               <optgroup label="<?= e(str_replace(' — ', ', ', $sectionName)) ?>" data-slop-allow="overstuffed-row">
                 <?php foreach ($cards as $cardId => $item): if ($item['section'] !== $sectionId) continue; ?>
                 <option value="<?= e($cardId) ?>" <?= $selectedCard === $cardId ? 'selected' : '' ?>><?= e($item['name']['id']) ?></option>
@@ -326,10 +362,10 @@ $csrf = $_SESSION['csrf'] ?? '';
             </select>
           </div>
           <div data-slop-allow="overstuffed-row">
-            <label for="proof-section">Kategori</label>
+            <label for="proof-section">Kategori atau kumpulan pilihan</label>
             <select id="proof-section" name="section">
               <option value="">Tidak dipasang ke seluruh kategori</option>
-              <?php foreach ($content['sections'] as $sectionId => $sectionName): ?>
+              <?php foreach ($proofSections as $sectionId => $sectionName): ?>
               <option value="<?= e($sectionId) ?>" <?= $selectedProofSection === $sectionId ? 'selected' : '' ?>><?= e(str_replace(' — ', ', ', $sectionName)) ?></option>
               <?php endforeach ?>
             </select>
@@ -352,7 +388,7 @@ $csrf = $_SESSION['csrf'] ?? '';
       <input type="hidden" name="action" value="delete-card">
       <input type="hidden" name="confirm" value="yes">
       <h1>Hapus kartu?</h1>
-      <p><strong><?= e($cards[$key]['name']['id']) ?></strong> akan dihapus dari kategori <?= e($content['sections'][$cards[$key]['section']]) ?> dan halaman publik.</p>
+      <p><strong><?= e($cards[$key]['name']['id']) ?></strong> akan dihapus dari kategori <?= e($platformSections[$cards[$key]['section']] ?? 'Kategori belum dipilih') ?> dan halaman publik, termasuk Top Picks jika dipilih.</p>
       <?php elseif ($view === 'password'): ?>
       <input type="hidden" name="action" value="password">
       <h1>Ganti password</h1>
@@ -371,6 +407,7 @@ $csrf = $_SESSION['csrf'] ?? '';
       <p><?= $creating ? 'Isi detail platform baru dan pilih kategori tempat kartu ditampilkan.' : 'Ubah kategori untuk memindahkan kartu. Kartu di kategori lain diedit masing-masing.' ?></p>
       <label for="section">Kategori</label>
       <select id="section" name="section" required>
+        <?php if (!isset($content['sections'][$selectedSection])): ?><option value="" selected disabled>Pilih kategori asal</option><?php endif ?>
         <?php foreach ($content['sections'] as $sectionId => $sectionName): ?>
         <option value="<?= e($sectionId) ?>" <?= $selectedSection === $sectionId ? 'selected' : '' ?>><?= e($sectionName) ?></option>
         <?php endforeach ?>
@@ -380,7 +417,19 @@ $csrf = $_SESSION['csrf'] ?? '';
         <div><?php field('name_en', 'Platform name (English)', $card['name']['en']); field('description_en', 'Description (English)', $content['translations']['en'][$card['description']] ?? '', 'textarea'); ?></div>
       </div>
       <fieldset><legend>Pembayaran dan referral</legend>
-        <?php field('payout', 'Keterangan pembayaran', $card['payout']); field('code', 'Kode referral (opsional)', $card['code'], 'text', false); ?>
+        <?php
+          $payoutValue = $retry && is_string($_POST['payout'] ?? null) ? $_POST['payout'] : $card['payout'];
+          $payoutSuggestions = array_unique(array_merge(['PayPal', 'Dana', 'GoPay', 'OVO', 'Bank Transfer', 'USDT', 'Crypto', 'Per proyek', 'Gaji'], array_column($cards, 'payout')));
+        ?>
+        <label for="payout">Pembayaran yang tampil di kartu</label>
+        <input id="payout" name="payout" type="text" value="<?= e($payoutValue) ?>" list="payout-suggestions" aria-describedby="payout-help" autocomplete="off" maxlength="150" required>
+        <datalist id="payout-suggestions">
+          <?php foreach ($payoutSuggestions as $suggestion): ?>
+          <option value="<?= e($suggestion) ?>"></option>
+          <?php endforeach ?>
+        </datalist>
+        <p class="help" id="payout-help">Pilih saran atau ketik sendiri, misalnya PayPal / Dana. Teks ini tampil di kanan atas kartu.</p>
+        <?php field('code', 'Kode referral (opsional)', $card['code'], 'text', false); ?>
         <label for="effort">Level usaha</label>
         <select id="effort" name="effort">
           <?php foreach (['very-low' => 'Sangat rendah', 'low' => 'Rendah', 'medium' => 'Menengah'] as $value => $label): ?>
@@ -393,6 +442,7 @@ $csrf = $_SESSION['csrf'] ?? '';
           <label><input type="checkbox" name="payouts[]" value="<?= e($value) ?>" <?= in_array($value, $selectedPayouts, true) ? 'checked' : '' ?>><?= e($label) ?></label>
           <?php endforeach ?>
         </div>
+        <p class="help">Centang yang sesuai agar kartu muncul saat pengunjung memakai filter pembayaran. Pilihan ini tidak mengganti teks pembayaran di kartu.</p>
       </fieldset>
       <?php foreach ($card['links'] as $index => $link): ?>
       <fieldset><legend>Link <?= count($card['links']) > 1 ? $index + 1 : 'platform' ?></legend>
@@ -409,7 +459,7 @@ $csrf = $_SESSION['csrf'] ?? '';
         <span><?= $view === 'password' ? 'Kamu akan diminta masuk kembali.' : 'Perubahan tampil setelah website dimuat ulang.' ?></span>
       </div>
     </form>
-    <?php if ($view === 'platforms'): ?><div class="card-editor-links"><a href="?view=proof&amp;card=<?= e($key) ?>">Kelola bukti pembayaran kartu ini</a><a class="delete-card" href="?view=delete&amp;key=<?= e($key) ?>">Hapus kartu ini</a></div><?php endif ?>
+    <?php if ($view === 'platforms'): ?><div class="card-editor-links"><a href="?view=top-picks">Pilih Top Picks</a><a href="?view=proof&amp;card=<?= e($key) ?>">Kelola bukti pembayaran kartu ini</a><a class="delete-card" href="?view=delete&amp;key=<?= e($key) ?>">Hapus kartu ini</a></div><?php endif ?>
     <?php if ($proofEditing && !$proofCreating): ?><p><a class="delete-proof" href="?view=delete-proof&amp;proof_key=<?= e($proofKey) ?>">Hapus bukti ini</a></p><?php endif ?>
     <?php endif ?>
   </main>

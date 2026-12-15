@@ -1,6 +1,6 @@
 # CMS SpawnVault
 
-CMS dapat menambah, mengedit, memindahkan kategori, dan menghapus kartu platform. Konten awal berisi 32 kartu. CMS juga mengedit teks halaman utama dalam bahasa Indonesia dan Inggris serta mengelola beberapa bukti pembayaran berupa foto atau link untuk kartu dan kategori. Bukti AI Trainer sebelumnya, `https://vt.tiktok.com/ZSpKY6vhf/`, tetap tersedia sebagai entri awal.
+CMS dapat menambah, mengedit, memindahkan kategori, dan menghapus kartu platform. Konten awal berisi 27 kartu dalam delapan kategori. Top Picks memilih kartu yang sudah ada dan tetap memakai data serta kategori asal kartu tersebut. CMS juga mengedit teks halaman utama dalam bahasa Indonesia dan Inggris serta mengelola beberapa bukti pembayaran berupa foto atau link untuk kartu dan kategori. Bukti AI Trainer sebelumnya, `https://vt.tiktok.com/ZSpKY6vhf/`, tetap tersedia sebagai entri awal.
 
 ## Lokal
 
@@ -58,9 +58,11 @@ Buka `https://spawnvault.respawnsociety.web.id/admin/`. CMS menolak HTTP selain 
 
 ## Mengedit
 
-- **Platform:** pilih kategori dan kartu, lalu edit nama, deskripsi, pembayaran, kode referral, filter, dan link. Kartu platform yang tampil di beberapa kategori diedit masing-masing.
+- **Platform:** pilih kategori dan kartu, lalu edit nama, deskripsi, pembayaran, kode referral, filter, dan link. Perubahan kartu yang dipilih sebagai Top Picks juga tampil di Top Picks.
 - **Tambah kartu:** klik tombol ini pada daftar platform, pilih kategori, lalu isi nama dan deskripsi dua bahasa, pembayaran, serta link platform. Setelah tersimpan, kartu dapat dilihat dan diedit seperti kartu lain.
 - **Pindah kategori:** buka kartu yang sudah ada, ubah pilihan **Kategori**, lalu simpan. Kartu berpindah ke kategori tujuan dan tetap menyimpan deskripsi, referral, serta linknya.
+- **Top Picks:** buka tab ini, centang kartu yang ingin ditampilkan, lalu simpan. Kartu tetap berada di kategori asal; nama, deskripsi, pembayaran, referral, dan link mengikuti kartu yang sama. Kosongkan semua pilihan untuk menyembunyikan bagian Top Picks. Top Picks tidak tersedia sebagai kategori pada editor kartu.
+- **Pembayaran:** pada **Pembayaran yang tampil di kartu**, pilih saran atau ketik sendiri, misalnya `PayPal / Dana`. Teks ini tampil di kanan atas kartu dan dibatasi 150 karakter. Checkbox **Metode pembayaran untuk filter** mengatur kecocokan dengan filter pengunjung secara terpisah; memilih checkbox tidak mengganti teks kartu.
 - **Hapus kartu:** klik **Hapus kartu ini** pada editor, lalu konfirmasi dengan tombol **Hapus kartu**. Membuka halaman konfirmasi saja tidak menghapus kartu. Penghapusan hanya berlaku untuk kartu yang dipilih.
 - **Bukti pembayaran:** buka tab ini, pilih **Tambah bukti**, lalu isi judul, keterangan, dan pilih **Link** atau **Foto**. Link wajib memakai HTTPS. Foto mendukung JPG, PNG, dan WebP maksimal 2 MiB, 12 megapiksel, dan 12.000 piksel pada setiap sisi. Pilih minimal satu kartu atau kategori; keduanya boleh dipilih sekaligus. Satu kartu atau kategori dapat memiliki beberapa bukti. Gunakan **Edit** untuk mengganti isian atau foto, dan **Hapus** untuk membuka konfirmasi penghapusan.
 - **Teks halaman:** pilih teks halaman utama, lalu edit versi Indonesia dan Inggris. Format yang didukung adalah `<strong>`, `<em>`, `<b>`, dan `<br>` tanpa atribut.
@@ -72,7 +74,9 @@ Untuk mengelola bukti dari sebuah kartu, buka kartu lalu pilih **Kelola bukti pe
 
 Foto bukti yang disimpan akan ditampilkan kepada pengunjung website.
 
-Kartu baru, perpindahan kategori, dan penghapusan diterapkan pada halaman publik setelah dimuat ulang. Kategori kosong disembunyikan dan jumlah hasil filter diperbarui. Pilihan kategori mengikuti sembilan kategori yang sudah ada; penambahan kategori dan pengubahan struktur halaman dilakukan melalui source code. Halaman About/FAQ tidak termasuk editor ini. Nama dan deskripsi yang dikelola CMS dimuat setelah HTML; metadata SEO dan JSON-LD bawaan tetap dikelola dalam source.
+Kartu baru, perpindahan kategori, dan penghapusan diterapkan pada halaman publik setelah dimuat ulang. Kategori kosong disembunyikan dan jumlah hasil filter diperbarui. Pilihan kategori mengikuti delapan kategori yang sudah ada; penambahan kategori dan pengubahan struktur halaman dilakukan melalui source code. Halaman About/FAQ tidak termasuk editor ini. Nama dan deskripsi yang dikelola CMS dimuat setelah HTML; metadata SEO dan JSON-LD bawaan tetap dikelola dalam source.
+
+Data lama dengan lima salinan kartu bawaan di kategori Top Picks digabung ke kartu kategori asal. Edit pada kartu kategori asal dipertahankan bila bertentangan dengan salinan lama; varian lama yang tersimpan tetap diarsipkan dalam `legacyTopPickCards` untuk pemulihan. Kartu lama yang sudah dipindah ke kategori lain tetap berdiri sendiri. Kartu tambahan yang sebelumnya hanya berada di Top Picks tetap dipilih, tetapi muncul di kelompok **Kategori belum dipilih** pada CMS; buka kartu tersebut dan pilih kategori asal sebelum menyimpan editnya.
 
 ## Penyimpanan dan keamanan
 
@@ -101,7 +105,7 @@ Perintah menghasilkan password baru dan membatalkan sesi dengan hash lama tanpa 
 ## Pemeriksaan
 
 ```bash
-node --test tests/cms.test.cjs tests/proofs-public.test.cjs
+node --test tests/cms.test.cjs tests/proofs-public.test.cjs tests/top-picks-migration.test.cjs
 php -l admin/cms.php
 php -l admin/index.php
 php -l api/content.php
@@ -114,4 +118,4 @@ node --check content.js
 node --check promo.js
 ```
 
-Test memakai server PHP dan folder privat sementara terisolasi. Cakupannya meliputi login, cookie, CSRF, akses anonim, penyimpanan publik, validasi URL/HTML/kategori, konflik edit, referral, tambah/pindah/hapus kartu, penanda penghapusan setelah default dimuat ulang, kondisi semua kartu dihapus, rotasi password, logout, serta pembatasan login lintas sesi. Bukti pembayaran diuji dengan unggahan multipart nyata, validasi format/ukuran/dimensi, target kartu dan kategori, penolakan unggahan tanpa izin atau revisi terbaru, endpoint foto, pembersihan foto bersama, dan penghapusan bukti lama tanpa muncul kembali. Test DOM tiruan menjalankan `content.js` untuk memeriksa penambahan, pemindahan, penghapusan, dan pergantian bahasa tanpa kartu ganda. Test tersebut tidak menggantikan pemeriksaan visual browser. Hasil lokal tidak membuktikan bahwa PHP/HTTPS dan permission pada VPS sudah dikonfigurasi.
+Test memakai server PHP dan folder privat sementara terisolasi. Cakupannya meliputi login, cookie, CSRF, akses anonim, penyimpanan publik, validasi URL/HTML/kategori, konflik edit, referral, tambah/pindah/hapus kartu, penanda penghapusan setelah default dimuat ulang, kondisi semua kartu dihapus, rotasi password, logout, serta pembatasan login lintas sesi. Test Top Picks memeriksa pilihan kartu, pilihan kosong, penghapusan kartu, dan migrasi edit serta target bukti lama. Pembayaran diuji dengan saran pilihan, teks bebas, dan isian yang bertahan saat validasi gagal. Bukti pembayaran diuji dengan unggahan multipart nyata, validasi format/ukuran/dimensi, target kartu dan kategori, penolakan unggahan tanpa izin atau revisi terbaru, endpoint foto, pembersihan foto bersama, dan penghapusan bukti lama tanpa muncul kembali. Test DOM tiruan menjalankan `content.js` untuk memeriksa penambahan, pemindahan, penghapusan, Top Picks yang mengikuti kartu asal, dan pergantian bahasa tanpa kartu ganda. Test tersebut tidak menggantikan pemeriksaan visual browser. Hasil lokal tidak membuktikan bahwa PHP/HTTPS dan permission pada VPS sudah dikonfigurasi.

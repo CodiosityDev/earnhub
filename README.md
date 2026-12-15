@@ -57,12 +57,13 @@ Setiap platform sudah:
 | AI Trainer | Mercor, Micro1, Turing, SME Careers |
 | Passive Income | HoneyGain, Pawns App, KLED |
 | Skill-Based | Gimi |
-| Top Picks | HoneyGain, Pawns App, SweatWallet, ShopBack, Merge Cats, Bling |
 | Investment | Bibit, Superbank |
 | Games | Merge Cats, Bling, Xworld, Telegram Earning Games |
 | Surveys | ySense, TopSurveys, Milieu Surveys, Surveyon, Pawns App |
 | Crypto | SweatWallet, Robox, Cloud Mine Crypto, XNO Faucet |
 | Promos | Qpon, Kopi Kenangan |
+
+Konten bawaan CMS berisi 27 kartu dalam delapan kategori. **Top Picks** adalah pilihan dari kartu yang sudah ada; kartu tetap berada di kategori asal dan memakai data yang sama.
 
 ## Development
 
@@ -91,11 +92,15 @@ Setup menampilkan password acak sekali dan menyimpan hash di folder `.spawnvault
 
 Panduan aktivasi VPS, reset password, dan backup: [docs/cms.md](docs/cms.md).
 
-Pemeriksaan CMS: `node --test tests/cms.test.cjs` (Node 18+ dan PHP diperlukan).
+Pemeriksaan CMS: `node --test tests/cms.test.cjs tests/proofs-public.test.cjs tests/top-picks-migration.test.cjs` (Node 18+ dan PHP diperlukan).
 
 ### Menambah card baru
 
 Melalui CMS: buka tab **Platform**, klik **Tambah kartu**, pilih kategori, isi detail, lalu simpan. Kartu tersimpan di data CMS privat dan muncul pada halaman publik setelah dimuat ulang. Pada editor kartu, pilihan **Kategori** digunakan untuk memindahkan kartu dan **Hapus kartu ini** membuka konfirmasi penghapusan.
+
+Untuk menampilkan kartu di **Top Picks**, buka tab **Top Picks**, centang kartu yang sudah ada, lalu simpan. Edit kartu asal langsung berlaku pada tampilannya di Top Picks. Pada **Pembayaran yang tampil di kartu**, pilih saran atau ketik teks sendiri; checkbox metode pembayaran mengatur filter pengunjung secara terpisah.
+
+Lima salinan Top Picks bawaan dari data lama digabung ke kartu kategori asal, dengan varian edit lama tetap diarsipkan untuk pemulihan. Kartu tambahan lama yang hanya berada di Top Picks perlu dipilihkan kategori asal melalui editor. Rincian migrasi ada di [panduan CMS](docs/cms.md).
 
 Untuk menambah kartu bawaan melalui source:
 

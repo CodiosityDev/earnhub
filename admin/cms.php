@@ -36,6 +36,71 @@ function cmsContent(): array
     foreach ($content['deletedCards'] ?? [] as $key => $deleted) {
         if ($deleted) unset($content['cards'][$key]);
     }
+    return cmsMigrateTopPicks($content, $defaults, $saved);
+}
+
+function cmsMigrateTopPicks(array $content, array $defaults, array $saved): array
+{
+    $legacy = cmsJson(dirname(__DIR__) . '/data/legacy-top-picks.json');
+    $explicit = array_key_exists('topPicks', $saved);
+    $picks = $explicit ? $saved['topPicks'] : $defaults['topPicks'];
+    if (!is_array($picks) || array_filter($picks, fn ($key) => !is_string($key))) {
+        throw new RuntimeException('Data pilihan Top Picks tidak valid.');
+    }
+    $proofAliases = $legacy['aliases'];
+    foreach ($legacy['aliases'] as $oldKey => $key) {
+        $oldCard = $saved['cards'][$oldKey] ?? null;
+        if (is_array($oldCard)) {
+            // Retain the old variant for recovery; never overwrite a separately edited category card.
+            $content['legacyTopPickCards'][$oldKey] = $oldCard;
+            if (($oldCard['section'] ?? 'top-picks') !== 'top-picks') {
+                // A card previously moved out of Top Picks is now an independent category card.
+                unset($proofAliases[$oldKey]);
+                if (!$explicit) $picks = array_values(array_diff($picks, [$key]));
+                continue;
+            }
+            if (empty($content['deletedCards'][$oldKey]) && isset($content['cards'][$key], $defaults['cards'][$key])) {
+                $baseline = $legacy['cards'][$oldKey];
+                foreach ($oldCard as $field => $value) {
+                    if (in_array($field, ['section', 'description'], true)) continue;
+                    if ($value !== ($baseline[$field] ?? null)
+                        && ($content['cards'][$key][$field] ?? null) === ($defaults['cards'][$key][$field] ?? null)) {
+                        $content['cards'][$key][$field] = $value;
+                    }
+                }
+                foreach (['id', 'en'] as $lang) {
+                    $oldDescription = $oldCard['description'] ?? $baseline['description'];
+                    $value = $content['translations'][$lang][$oldDescription] ?? null;
+                    $description = $content['cards'][$key]['description'];
+                    $defaultDescription = $defaults['cards'][$key]['description'];
+                    if (is_string($value) && $value !== $legacy['translations'][$lang][$baseline['description']]
+                        && $description === $defaultDescription
+                        && $content['translations'][$lang][$description] === $defaults['translations'][$lang][$defaultDescription]) {
+                        $content['translations'][$lang][$description] = $value;
+                    }
+                }
+            }
+        }
+        if (!$explicit && !empty($content['deletedCards'][$oldKey])) {
+            $picks = array_values(array_diff($picks, [$key]));
+        }
+        if (!empty($content['deletedCards'][$oldKey])) unset($proofAliases[$oldKey]);
+        unset($content['cards'][$oldKey]);
+    }
+    foreach ($content['cards'] as $key => &$card) {
+        if (($card['section'] ?? '') === 'top-picks') {
+            // An old custom card needs an origin category, but remains visible in the selected list.
+            $card['section'] = '';
+            if (!$explicit) $picks[] = $key;
+        }
+    }
+    unset($card, $content['sections']['top-picks']);
+    foreach ($content['paymentProofs'] as &$proof) {
+        $target = $proof['card'] ?? '';
+        if (isset($proofAliases[$target])) $proof['card'] = $proofAliases[$target];
+    }
+    unset($proof);
+    $content['topPicks'] = array_values(array_unique(array_filter($picks, fn ($key) => isset($content['cards'][$key]))));
     return $content;
 }
 
@@ -209,7 +274,7 @@ function cmsUpdate(array $content, array $input, array $files = []): array
         if (!in_array($proof['type'], ['link', 'image'], true)) throw new InvalidArgumentException('Pilih foto atau link bukti pembayaran.');
         if ($proof['card'] === '' && $proof['section'] === '') throw new InvalidArgumentException('Pilih minimal satu kartu atau kategori untuk bukti ini.');
         if ($proof['card'] !== '' && !isset($content['cards'][$proof['card']])) throw new InvalidArgumentException('Pilih kartu yang masih tersedia.');
-        if ($proof['section'] !== '' && !isset($content['sections'][$proof['section']])) throw new InvalidArgumentException('Pilih kategori yang tersedia.');
+        if ($proof['section'] !== '' && $proof['section'] !== 'top-picks' && !isset($content['sections'][$proof['section']])) throw new InvalidArgumentException('Pilih kategori yang tersedia.');
         $proof['title']['id'] = cmsField($input, 'title_id', 160);
         $proof['title']['en'] = cmsField($input, 'title_en', 160, false) ?: $proof['title']['id'];
         $proof['note']['id'] = cmsField($input, 'note_id', 1000, false);
@@ -250,6 +315,17 @@ function cmsUpdate(array $content, array $input, array $files = []): array
         foreach (['id', 'en'] as $lang) {
             $content['translations'][$lang][$key] = cmsRichText($input, 'text_' . $lang);
         }
+    } elseif ($action === 'save-top-picks') {
+        $picks = $input['topPicks'] ?? [];
+        if (!is_array($picks) || count($picks) > 1000) {
+            throw new InvalidArgumentException('Pilihan Top Picks tidak valid.');
+        }
+        foreach ($picks as $key) {
+            if (!is_string($key) || !isset($content['cards'][$key])) {
+                throw new InvalidArgumentException('Pilih kartu yang masih tersedia untuk Top Picks.');
+            }
+        }
+        $content['topPicks'] = array_values(array_unique($picks));
     } elseif ($action === 'delete-card') {
         $key = cmsField($input, 'key');
         if (!isset($content['cards'][$key])) {
@@ -261,6 +337,7 @@ function cmsUpdate(array $content, array $input, array $files = []): array
         // Keep a deletion marker so deployment defaults cannot restore the card.
         $content['deletedCards'][$key] = true;
         unset($content['cards'][$key]);
+        $content['topPicks'] = array_values(array_diff($content['topPicks'] ?? [], [$key]));
         foreach ($content['paymentProofs'] ?? [] as $proofKey => $proof) {
             if (($proof['card'] ?? '') !== $key) continue;
             if (($proof['section'] ?? '') !== '') $content['paymentProofs'][$proofKey]['card'] = '';
@@ -280,7 +357,7 @@ function cmsUpdate(array $content, array $input, array $files = []): array
             $card = $content['cards'][$key];
         }
         $section = cmsField($input, 'section', 80);
-        if (!array_key_exists($section, $content['sections'])) {
+        if ($section === 'top-picks' || !array_key_exists($section, $content['sections'])) {
             throw new InvalidArgumentException('Pilih kategori yang tersedia.');
         }
         $card['section'] = $section;

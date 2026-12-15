@@ -8,7 +8,8 @@
       'legacy-ai-trainer': { type: 'link', url: content.proof?.url, title: content.proof?.label || { id: 'Bukti pembayaran AI Trainer', en: 'AI Trainer payment proof' }, note: content.proof?.note, card: '', section: 'ai-trainer' },
     };
     return Object.values(proofs || {}).filter(proof => {
-      if (!proof || (proof.card !== key && proof.section !== card.section)) return false;
+      const selectedProof = proof?.section === 'top-picks' && (content.topPicks || []).includes(key);
+      if (!proof || (proof.card !== key && (!proof.section || proof.section !== card.section) && !selectedProof)) return false;
       if (proof.type === 'image') return /^\/api\/proof-image\.php\?file=[a-f0-9]{32}\.(jpg|png|webp)$/.test(proof.url);
       if (proof.type !== 'link' || typeof proof.url !== 'string') return false;
       try {
@@ -135,10 +136,11 @@
     element.replaceChildren(template.content);
   }
 
-  function createCard(key, card) {
+  function createCard(key, card, isPick = false) {
     const element = document.createElement('div');
     element.className = 'card';
-    element.dataset.cmsCard = key;
+    if (isPick) element.dataset.cmsPick = key;
+    else element.dataset.cmsCard = key;
     const body = document.createElement('div');
     body.className = 'card-body';
     const top = document.createElement('div');
@@ -182,11 +184,31 @@
       if (!content.cards[element.dataset.cmsCard]) element.remove();
       else elements.set(element.dataset.cmsCard, element);
     });
-    Object.entries(content.cards).forEach(([key, card]) => {
-      const target = document.getElementById(card.section)?.querySelector('.cards');
+    const selectedPicks = [...new Set(content.topPicks || [])].filter(key => content.cards[key]);
+    const pickElements = new Map();
+    document.querySelectorAll('[data-cms-pick]').forEach(element => {
+      if (!selectedPicks.includes(element.dataset.cmsPick)) element.remove();
+      else pickElements.set(element.dataset.cmsPick, element);
+    });
+    const placements = Object.entries(content.cards).map(([key, card]) => ({ key, card, isPick: false }));
+    selectedPicks.forEach(key => placements.push({ key, card: content.cards[key], isPick: true }));
+    placements.forEach(({ key, card, isPick }) => {
+      const target = document.getElementById(isPick ? 'top-picks' : card.section)?.querySelector('.cards');
       if (!target) return;
-      const element = elements.get(key) || createCard(key, card);
+      const element = (isPick ? pickElements : elements).get(key) || createCard(key, card, isPick);
       if (element.parentElement !== target) target.append(element);
+      element.dataset.category = card.section;
+      if (isPick) {
+        element.classList.toggle('star-card', true);
+        let badge = element.querySelector('.card-badge-label');
+        if (!badge) {
+          badge = document.createElement('div');
+          badge.className = 'card-badge-label';
+          element.prepend(badge);
+        }
+        badge.className = 'card-badge-label';
+        badge.textContent = content.translations[lang]['badge-top-pick'] || (lang === 'id' ? 'Pilihan Terbaik' : 'Top Pick');
+      }
       element.classList.toggle('ai-card', card.section === 'ai-trainer');
       let body = element.querySelector('.card-body');
       if (card.section === 'ai-trainer' && !body) {

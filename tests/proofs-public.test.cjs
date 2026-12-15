@@ -51,6 +51,7 @@ test('card Prove combines category and card evidence safely and follows edits an
       return descendants.filter(node => {
         if (selector === '*') return !node.tagName.startsWith('#');
         if (selector === '[data-cms-card]') return node.dataset.cmsCard !== undefined;
+        if (selector === '[data-cms-pick]') return node.dataset.cmsPick !== undefined;
         if (selector === '[data-i18n]') return node.dataset.i18n !== undefined;
         if (selector.startsWith('.')) return selector.slice(1).split('.').every(value => node.classList.contains(value));
         return node.tagName === selector.toUpperCase();
@@ -59,7 +60,7 @@ test('card Prove combines category and card evidence safely and follows edits an
   }
   const body = new Element('body');
   const sections = {};
-  for (const id of ['ai-trainer', 'games']) {
+  for (const id of ['ai-trainer', 'games', 'top-picks']) {
     const section = new Element('section'); section.id = id;
     const cards = new Element('div'); cards.className = 'cards';
     section.append(cards); body.append(section); sections[id] = section;
@@ -139,4 +140,17 @@ test('card Prove combines category and card evidence safely and follows edits an
   delete data.cards.alpha; events['spawnvault:language']();
   assert.equal(dialog.open, false);
   assert.equal(body.querySelectorAll('.card-prove').length, 0);
+  data.topPicks = ['unrelated'];
+  data.paymentProofs = { selected: { ...common, type: 'link', url: 'https://example.com/selected', card: '', section: 'top-picks' } };
+  events['spawnvault:language']();
+  assert.equal(body.querySelectorAll('.card-prove').length, 2, 'Top Picks evidence follows the same card in both places');
+  const pick = body.querySelectorAll('[data-cms-pick]')[0];
+  pick.querySelector('.card-prove').listeners.click();
+  assert.equal(dialog.querySelectorAll('.proof-entry').length, 1);
+  assert.equal(dialog.querySelector('.proof-source-link').href, 'https://example.com/selected');
+  data.topPicks = [];
+  events['spawnvault:language']();
+  assert.equal(body.querySelectorAll('[data-cms-pick]').length, 0);
+  assert.equal(body.querySelectorAll('.card-prove').length, 0);
+  assert.equal(dialog.open, false);
 });

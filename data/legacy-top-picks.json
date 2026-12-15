@@ -1,0 +1,132 @@
+{
+  "aliases": {
+    "platform-5": "platform-11",
+    "platform-6": "platform-12",
+    "platform-7": "platform-13",
+    "platform-8": "platform-17",
+    "platform-9": "platform-19"
+  },
+  "cards": {
+    "platform-5": {
+      "section": "top-picks",
+      "name": {
+        "id": "HoneyGain",
+        "en": "HoneyGain"
+      },
+      "description": "card5-desc",
+      "payout": "PayPal",
+      "effort": "very-low",
+      "payouts": "paypal",
+      "code": "FOREVC45FE",
+      "links": [
+        {
+          "url": "https://join.honeygain.com/FOREVC45FE",
+          "label": {
+            "id": "Join HoneyGain →",
+            "en": "Join HoneyGain →"
+          }
+        }
+      ]
+    },
+    "platform-6": {
+      "section": "top-picks",
+      "name": {
+        "id": "Pawns App",
+        "en": "Pawns App"
+      },
+      "description": "card6-desc",
+      "payout": "PayPal",
+      "effort": "very-low",
+      "payouts": "paypal",
+      "code": "7725819",
+      "links": [
+        {
+          "url": "https://pawns.app/?r=7725819",
+          "label": {
+            "id": "Join Pawns App →",
+            "en": "Join Pawns App →"
+          }
+        }
+      ]
+    },
+    "platform-7": {
+      "section": "top-picks",
+      "name": {
+        "id": "ShopBack",
+        "en": "ShopBack"
+      },
+      "description": "card8-desc",
+      "payout": "Cashback (IDR)",
+      "effort": "very-low",
+      "payouts": "idr",
+      "code": "DLa9G5",
+      "links": [
+        {
+          "url": "https://app.shopback.com/VFTpTuSx31b",
+          "label": {
+            "id": "Join ShopBack →",
+            "en": "Join ShopBack →"
+          }
+        }
+      ]
+    },
+    "platform-8": {
+      "section": "top-picks",
+      "name": {
+        "id": "Merge Cats",
+        "en": "Merge Cats"
+      },
+      "description": "card9-desc",
+      "payout": "OVO / Dana",
+      "effort": "low",
+      "payouts": "idr",
+      "code": "3xo967",
+      "links": [
+        {
+          "url": "https://dosr1htjv377z.cloudfront.net/invite.id.html?code=3xo967",
+          "label": {
+            "id": "Play Merge Cats →",
+            "en": "Play Merge Cats →"
+          }
+        }
+      ]
+    },
+    "platform-9": {
+      "section": "top-picks",
+      "name": {
+        "id": "Halo: Upload Struk",
+        "en": "Halo: Snap Receipts"
+      },
+      "description": "halo-desc",
+      "payout": "PayPal",
+      "effort": "low",
+      "payouts": "paypal",
+      "code": "EC33CA1D",
+      "links": [
+        {
+          "url": "https://halo-mini.humanlabs.world/r/EC33CA1D",
+          "label": {
+            "id": "Gabung Halo →",
+            "en": "Join Halo →"
+          }
+        }
+      ]
+    }
+  },
+  "translations": {
+    "id": {
+      "card5-desc": "100% pasif — install sekali lalu biarkan jalan. Membagikan bandwidth internet tidak terpakai di background. Tanpa effort.",
+      "card6-desc": "Dua sumber cuan: bandwidth pasif + survei dan game opsional. Minimum payout $5, termasuk yang paling rendah.",
+      "card8-desc": "Dapat cashback dari belanja yang memang sudah kamu lakukan. Belanja di e-commerce favorit, tanpa effort tambahan.",
+      "card9-desc": "Game merge kasual — tinggal main dan kumpulkan uang. Bisa cash out harian tanpa masa tunggu minimum. Paling cepat cair di list ini.",
+      "halo-desc": "Main mini game di dalam app Halo, kumpulkan reward, lalu cash out ke PayPal."
+    },
+    "en": {
+      "card5-desc": "100% passive — install once and forget. Shares unused internet bandwidth in the background. Zero effort.",
+      "card6-desc": "Dual income: passive bandwidth sharing + optional surveys & games. Min $5 — one of the lowest payout thresholds.",
+      "card8-desc": "Earn cashback on purchases you'd make anyway. Shop at your favourite e-commerce stores — zero extra effort.",
+      "card9-desc": "Casual merge game — just play and earn. Cash out daily with no minimum hold period. Fastest cash-out on this list.",
+      "halo-desc": "Play mini games inside the Halo app, collect rewards, then cash out to PayPal."
+    }
+  }
+}
